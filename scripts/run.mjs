@@ -19,7 +19,10 @@
 //   --base, --key-env  for the openai backend: the endpoint and the environment variable holding its key
 //   --extra '<json>'   extra fields for the openai backend's request body
 //   --dry-run          print what would be sent and how big it is, send nothing
-import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+//   --retry-errors <f> rerun only the questions that ended in an error in runs/<f> (a dropped connection,
+//                      say) and put the new answers in that same file, in place of the errors.
+//                      Give the same backend, model, mode and turns as the original run.
+import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT, loadSnapshots } from "../src/config.mjs";
@@ -43,6 +46,7 @@ const { values: o } = parseArgs({
     "key-env": { type: "string" },
     extra: { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    "retry-errors": { type: "string" },
   },
 });
 
@@ -52,9 +56,27 @@ const servers = loadSnapshots();
 if (!servers.length) throw new Error("No snapshots. Run: npm run fetch");
 const today = new Date().toISOString().slice(0, 10);
 
-const jobs = servers
+let jobs = servers
   .filter((s) => !o.server || s.id === o.server)
   .flatMap((s) => s.questions.filter((q) => !q.excluded).slice(0, o.limit ? Number(o.limit) : undefined).map((q) => ({ server: s, q })));
+
+// --retry-errors: the original run's lines, and only its errored questions as jobs.
+let retry = null;
+if (o["retry-errors"]) {
+  const path = join(ROOT, "runs", o["retry-errors"].replace(/^runs\//, ""));
+  const lines = readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const meta = lines[0]._run;
+  for (const [k, v] of [["mode", o.mode], ["turns", Number(o.turns)], ["backend", o.backend]]) {
+    if (meta[k] !== v) throw new Error(`${o["retry-errors"]} was run with ${k} ${meta[k]}, not ${v}. Give the same settings.`);
+  }
+  const failed = new Set(lines.slice(1).filter((r) => r.result === "error").map((r) => `${r.server}/${r.id}`));
+  jobs = jobs.filter((j) => failed.has(`${j.server.id}/${j.q.id}`));
+  retry = { path, lines, meta };
+  if (!jobs.length) {
+    console.log(`${o["retry-errors"]}: no errors to rerun.`);
+    process.exit(0);
+  }
+}
 
 const contextFor = (s) => {
   const shown = o.mode === "all" ? servers : [s];
@@ -86,11 +108,16 @@ const pool = turns > 1 ? new ServerPool(servers) : null;
 
 mkdirSync(join(ROOT, "runs"), { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-const file = join(ROOT, "runs", `${stamp}__${label.replace(/[^\w.-]+/g, "-")}__${o.mode}.jsonl`);
+// A retry writes to a scratch file first, and merges into the original run only once every retried question has an answer.
+const file = retry
+  ? `${retry.path}.retry-${stamp}`
+  : join(ROOT, "runs", `${stamp}__${label.replace(/[^\w.-]+/g, "-")}__${o.mode}.jsonl`);
 writeFileSync(
   file,
   JSON.stringify({
-    _run: { label, model: o["model-name"] ?? o.model, backend: o.backend, mode: o.mode, turns, instructions: true, date: today, servers: servers.map((s) => ({ id: s.id, repo: s.repo, commit: s.commit })) },
+    _run: retry
+      ? { ...retry.meta, retried: [...(retry.meta.retried ?? []), { date: today, questions: jobs.length }] }
+      : { label, model: o["model-name"] ?? o.model, backend: o.backend, mode: o.mode, turns, instructions: true, date: today, servers: servers.map((s) => ({ id: s.id, repo: s.repo, commit: s.commit })) },
   }) + "\n"
 );
 
@@ -121,4 +148,15 @@ try {
   await Promise.all(Array.from({ length: Math.max(1, Number(o.workers)) }, worker));
 } finally {
   await pool?.close();
+}
+
+if (retry) {
+  const fresh = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const answers = new Map(fresh.slice(1).map((r) => [`${r.server}/${r.id}`, r]));
+  const merged = [fresh[0], ...retry.lines.slice(1).map((r) => answers.get(`${r.server}/${r.id}`) ?? r)];
+  writeFileSync(retry.path, merged.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const { unlinkSync } = await import("node:fs");
+  unlinkSync(file);
+  const left = merged.slice(1).filter((r) => r.result === "error").length;
+  console.log(`Merged into ${retry.path.slice(ROOT.length + 1)}: ${answers.size} rerun, ${left} error(s) left.`);
 }

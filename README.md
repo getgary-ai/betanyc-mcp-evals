@@ -1,109 +1,133 @@
-# BetaNYC MCP tool-choice evals
+# Choosing the right tool for New York civic data
 
-[BetaNYC](https://beta.nyc) publishes MCP servers that connect AI assistants to New York City and State data: 311, the City Council, State legislation, the City Record, Checkbook NYC, the City Charter and laws, MTA service, and a registry of New York data portals. Each server comes with its own eval that checks its tools give the right answers.
+> “Are the elevators at Union St (R) out?” · [MTA, question 11](https://github.com/BetaNYC/mta-mcp/blob/7393dd8761eef621fe7cbb5ce39c88c3f282a012/eval/questions.json#L285-L309)
 
-This repo checks the step before that: **when a person asks a question, does the assistant pick the right tool?** This is the "tool-choice evals" idea in [nys-openlegislation-mcp#132](https://github.com/BetaNYC/nys-openlegislation-mcp/issues/132).
+Claude Sonnet 5.5 and Gary 2.1 Oak both asked for elevator outages. Only one asked about the right station.
 
-Results are in [RESULTS.md](RESULTS.md).
+[![With all eight servers available, Claude looked up Union St and requested outages for R32. Gary looked up Union Sq and requested outages for R20. Both calls matched the expected tool.](output/figures/stations.png)](output/pdf/tool-choice-study.pdf)
 
-## How it works
+**Both calls earned a match.** That’s the limit of a tool-choice test. We check which server and tool an assistant selects. We don’t grade the arguments, returned data or final answer.
 
-1. `npm run fetch` builds each server in [servers.json](servers.json) at a pinned commit and saves:
-   - `snapshots/<server>.json`: the server's instructions and its tool list (names, descriptions, input schemas), which is exactly what a model sees.
-   - `questions/<server>.json`: the questions from the server's own `eval/questions.json`, with the tool BetaNYC's eval says answers each one. The questions and expected tools are BetaNYC's, unchanged.
-2. `npm run eval` sends each question to a model along with the tools, the way an MCP client such as Claude Desktop or Cursor would, and records the tools the model calls.
-3. `npm run report` writes [RESULTS.md](RESULTS.md): a score per server and every miss, showing the question, the expected tool and the tools the model called.
+[BetaNYC](https://beta.nyc) connects AI assistants to New York City and State data through the Model Context Protocol (MCP). Its tests check what the tools return. We used its questions to study how assistants choose among 134 tools across eight servers.
 
-## Setup calls
+**[One-page brief](output/pdf/tool-choice-brief.pdf)** · **[Five-page study](output/pdf/tool-choice-study.pdf)** · [Scores and call logs](RESULTS.md) · [Run the evaluation](#run-the-evaluation)
 
-A model often calls one tool to prepare for another: it looks up a subway station's ID before asking for that station's elevator outages, or checks which version of the law is loaded before reading a Charter section. Grading only the first call would count those as misses.
+## Results across 121 questions
 
-So each question runs for up to three model turns (`--turns`, default 3). When the model calls a tool other than the expected one, the real server runs it and hands the result back, and the model goes on. The eval stops as soon as the model calls the expected tool, which itself is never run. Two grades come out:
+We asked each question with just its own server available, then with all eight. All [four runs](scripts/publication.json) included server instructions, tool descriptions and input schemas. Each turn is one model reply, which can request several tools.
 
-- **First call**: the first tool call was the expected one.
-- **Within N turns**: the model reached the expected tool within N turns, after any setup calls.
+| Servers visible | Assistant | First call | First reply | Within three turns |
+|---|---|---:|---:|---:|
+| One | [Claude Sonnet 5.5](RESULTS.md#run-1) | 88 (72.7%) | 110 (90.9%) | 115 (95.0%) |
+| One | [Gary 2.1 Oak](RESULTS.md#run-2) | 106 (87.6%) | 108 (89.3%) | 120 (99.2%) |
+| All eight | [Claude Sonnet 5.5](RESULTS.md#run-3) | 93 (76.9%) | 107 (88.4%) | 114 (94.2%) |
+| All eight | [Gary 2.1 Oak](RESULTS.md#run-4) | 103 (85.1%) | 106 (87.6%) | 116 (95.9%) |
 
-`--turns 1` grades the first call only and runs no tool at all.
+Gary AI evaluated its own model alongside Claude on December 13, 2026, using different provider interfaces. Each setting ran once. We retried 13 failed City Record requests in Gary’s all-server run. All four logs now contain 121 scored questions. Small differences in these runs offer limited evidence about how the models would perform on other tasks.
 
-Setup calls run against the real servers, so some reach City and State services: at most two calls per question, and only for tools the model chose before the expected one. Two servers need a key for their live tools. Both are free, and with neither set those tools answer with an error, which the model sees:
+## Why the first call can mislead
 
-- `NYS_LEGISLATION_API_KEY` for State Legislation: [register here](https://legislation.nysenate.gov/register)
-- `LEGISTAR_TOKEN` for the City Council: [request one here](https://council.nyc.gov/legislation/api/)
+[![One server per question. Claude went from 88 matches on the first call to 110, 115 and 115 by turns one, two and three. Gary went from 106 to 108, 119 and 120.](output/figures/matches.png)](output/pdf/tool-choice-study.pdf)
 
-Set them in your shell before `npm run eval`. The Council server's local index is a placeholder in this setup, so its local-index tools find nothing; see `servers.json`.
+Gary matched 18 more questions on the first call. **By the end of that same reply, Claude had matched two more than Gary.** On 22 of its 33 first-call misses, Claude had already requested an accepted tool alongside another call.
 
-## Two modes
+The [Charter server](snapshots/charter.json) explains most of that swing. It asks assistants to check which version of the law is available. On 15 questions Claude listed `get_version` first and an accepted tool in the same reply. Those are the green squares below. Both calls were selected before the model saw either result.
 
-- **One server** (`--mode one`): the model sees only the server the question was written for. This tests whether that server's tool names and descriptions point to the right tool.
-- **All servers** (`--mode all`): the model sees all eight servers at once, about 130 tools, as a person with every BetaNYC server installed would. Several servers share tool names (`get_bill`, `search_bills` and `list_committees` exist in both the Council and State Legislation servers; `find_district` and `get_calendar` in both 311 and State Legislation), so this mode also tests whether the model picks the right *server*.
+[![One marker per question and model. On Charter, Claude matched one question on the first call and Gary matched 16. Both matched 16 by the end of the first reply.](output/figures/questions.png)](RESULTS.md#scores-by-server)
 
-Tools are named `<server>__<tool>` in both modes, as MCP clients do, so that tools with the same name on different servers stay distinct.
+## What changes when all eight servers are available?
 
-## Where the questions come from, and what we changed
+[![Within three turns, Claude matched 115 questions with one server and 114 with all eight. Gary matched 120 with one and 116 with all eight.](output/figures/catalog.png)](RESULTS.md#calls-to-inspect)
 
-The questions are BetaNYC's own, from each server's `eval/questions.json`. Those evals were written for a different job: they check each server's answers to scripted calls, not which tool an assistant picks. Their MTA eval says this outright. Most of the time the scripted tool is also the tool an assistant should pick, but not always:
+Consider [“Who held District 33 at the start of 2015?”](questions/council.json) With only the City Council server available, both assistants chose its district lookup first. With all eight servers available, both began with the State Senate and Assembly. Claude also requested the City Council member in its opening reply. Gary stayed with the State Legislature for three turns.
 
-- **The scripted call already holds the answer.** Charter Q01 asks which section sets up the Independent Budget Office, and its step calls `get_section` with "§ 259". An assistant doesn't know the number until it searches.
-- **The step tests a guard, not a choice.** Checkbook Q02 calls `search_contracts` with a vendor name to check the server refuses it, while the server's own description tells assistants to use `search_spending` for that.
-- **The step answers from a frozen clock.** City Record Q13 asks about January 7, 2026, and its step answers from a recording made at that time; asked live, the tool it names cannot see that day.
-- **Another tool answers more directly,** going by the server's own tool descriptions.
+For a test of City Council routing, naming the jurisdiction would help. For a test of ambiguity, a clarifying question could be an acceptable outcome.
 
-On 2026-12-13 every question was read against the server's tool descriptions. Where BetaNYC's tool is not the right first choice for an assistant, [corrections.json](corrections.json) adds the tool that is. Each correction was run against the server at the pinned commit, and the entry records what came back. One question that only tests a guard is left out of the score. BetaNYC's own tool always stays accepted, and `questions/` is left exactly as BetaNYC published it.
+<details>
+<summary><strong>Browse the eight question sets and the tools each server offered</strong></summary>
 
-Questions that looked doubtful but were checked and kept are listed under `kept_after_review`. For example, registry Q22 looked as if either tool would do, but `search_datasets` returns no climate data for it, so BetaNYC's `find_sources` stays the only right answer.
+| Server | Scored questions | Tool definitions |
+|---|---:|---:|
+| New York State legislation | [12 questions](questions/openleg.json) | [31 tools](snapshots/openleg.json) |
+| New York data registry | [27 questions](questions/registry.json) | [13 tools](snapshots/registry.json) |
+| New York City Council | [12 questions](questions/council.json) | [28 tools](snapshots/council.json) |
+| NYC 311 | [15 questions](questions/nyc311.json) | [24 tools](snapshots/nyc311.json) |
+| City Charter, laws and rules | [17 questions](questions/charter.json) | [8 tools](snapshots/charter.json) |
+| Checkbook NYC | [13 of 14 questions](questions/checkbook.json) | [13 tools](snapshots/checkbook.json) |
+| Metropolitan Transportation Authority | [12 questions](questions/mta.json) | [7 tools](snapshots/mta.json) |
+| City Record | [13 questions](questions/record.json) | [10 tools](snapshots/record.json) |
 
-RESULTS.md marks corrected questions with * and lists every correction and why. A test fails if a correction stops matching BetaNYC's question file.
+Each question file links to the original BetaNYC evaluation at the [pinned server commit](servers.json). Each snapshot includes tool names, descriptions, input schemas and server instructions.
 
-A better long-term home for these labels is BetaNYC's own question files, written by the people who know the servers: for example, an `assistant_tools` field next to each step.
+</details>
 
-## Grading
+## How scoring works
 
-| Result | Meaning |
-|---|---|
-| right | the tool BetaNYC's eval names, on the right server |
-| wrong server | a tool with that name, but on a different server (all-servers mode only) |
-| wrong tool | a different tool |
-| no tool | the model answered without calling a tool |
+1. **Present a question.** The assistant sees tools from the relevant server (`--mode one`) or the whole catalog (`--mode all`). Prefixes distinguish tools with the same name, such as `council__get_bill` and `openleg__get_bill`.
+2. **Read the reply.** The first-call score checks the first tool listed. The runner also checks every call in the reply. If any call matches, the episode stops before executing that batch.
+3. **Allow setup calls.** If no call matches and another turn remains, the real servers execute the requested tools. The assistant sees the results, including errors, and can try again. The episode ends on a match, a reply without a call, or the turn limit. The default is three turns.
 
-For questions whose eval lists several steps, the first step's tool is the expected one.
+A miss can mean a different tool, an accepted name on the wrong server, or no tool call. A direct reply can be appropriate. For [MTA Q03](questions/mta.json), “Which stations does the 6 skip that weekend?”, the assistant received no previous messages identifying a weekend. In the one-server run Gary asked which weekend the user meant. The grader counted a miss. [Inspect the calls](RESULTS.md#calls-to-inspect) or read the [turn logic](src/episode.mjs) and [grader](src/prompt.mjs).
 
-A miss does not always mean the server is at fault. Sometimes another tool would also answer the question, and sometimes the question can be read more than one way. The misses table is there so a person can make that call.
+### Why we reviewed the labels
 
-## Running it
+BetaNYC’s scripted calls sometimes supply information the assistant needs to discover. For example, Charter Q01 asks which section establishes the Independent Budget Office. The script passes § 259 to `get_section`. An assistant starting with the question alone can use `search` to find that number.
 
-Requires Node 22.16 or later.
+We kept the original question text and first scripted tool, accepted another tool on 16 questions, and excluded Checkbook Q03 because it tests how the server handles an invented parameter. That leaves **121 of 122 questions**. Earlier misses informed the review. With one server per question, accepting only the original tools would give Claude 79 first-call matches and Gary 92. The reviewed labels raise those counts to 88 and 106.
 
-```bash
-npm install
-npm run fetch
-```
+[Review each decision](RESULTS.md#corrections) · [Read the supporting evidence](corrections.json) · [See the original BetaNYC proposal](https://github.com/BetaNYC/nys-openlegislation-mcp/issues/132)
 
-Anthropic models:
+## Run the evaluation
 
-```bash
-ANTHROPIC_API_KEY=... npm run eval -- --backend anthropic --model claude-sonnet-5-5 --mode one
-```
-
-Any OpenAI-compatible endpoint (OpenAI, a local vLLM or Ollama server, and others):
+Use Node.js 22.16 or newer. The archived questions, snapshots and logs are included. To inspect the workload and rebuild the published score tables without a model key or live servers, run these commands.
 
 ```bash
-OPENAI_API_KEY=... npm run eval -- --backend openai --base https://api.openai.com/v1 --model <model> --mode one
+npm ci
+npm test
+npm run eval -- --dry-run
+npm run report -- --published
 ```
 
-Then:
+To run a live evaluation, build the pinned servers with `npm run fetch`. This also refreshes the snapshots and question files. Set the provider key in your shell, then choose **one** of the following commands. Live requests may incur provider charges.
 
 ```bash
-npm run report
+# Anthropic with ANTHROPIC_API_KEY
+npm run eval -- --backend anthropic --model claude-sonnet-5-5 --mode one
+
+# OpenAI-compatible endpoint with OPENAI_API_KEY and your model ID in MODEL
+npm run eval -- --backend openai --base https://api.openai.com/v1 --model "$MODEL" --mode one
 ```
 
-Use `--dry-run` to see how many questions a run sends and roughly how many input tokens the first turns use, without sending anything. The tool list is identical for every question in a run, so most of it is cached by providers that support prompt caching.
+Use `--server mta --limit 2` for a small run, `--mode all` for the full catalog, or `--turns 1` to allow one reply without executing tools. Run `npm run report` to update [RESULTS.md](RESULTS.md) with additional runs that include server instructions. Use `--include-legacy` to include the earlier logs, or `--published` to restore the four study runs.
 
-## Updating to newer server versions
+<details>
+<summary><strong>Live data access and server updates</strong></summary>
 
-Change the commits in `servers.json` and run `npm run fetch`. Two servers need placeholder settings just to start and list their tools; see the `_env_note` entries in `servers.json`. A real value in your shell replaces the placeholder.
+Setup calls may contact City and State services. Two servers need credentials for live data. Without them, the model may receive errors. The Council’s local index is also a placeholder by default.
 
-## About
+- Set `NYS_LEGISLATION_API_KEY` for [State legislation](https://legislation.nysenate.gov/register).
+- Set `LEGISTAR_TOKEN` for the [City Council](https://council.nyc.gov/legislation/api/). Use `LEGISTAR_DB_PATH` to point to a populated local index.
 
-Built by the [Gary AI](https://github.com/getgary-ai) team in New York. This repo is not affiliated with BetaNYC. The servers, questions and expected tools are BetaNYC's work, used under their MIT licenses.
+To update servers, change their commits in [servers.json](servers.json), run `npm run fetch` and review question and label changes with `npm test`. Shell settings override the placeholders in the configuration.
 
-MIT licensed.
+</details>
+
+<details>
+<summary><strong>Rebuild the PDFs and README charts</strong></summary>
+
+The [figure generator](scripts/figures.py) uses the same grader as the Markdown report. It needs Python 3.10+, ReportLab and Poppler’s `pdftoppm` on your path. Run the following in a Python environment.
+
+```bash
+python3 -m pip install reportlab==4.4.9
+python3 scripts/figures.py
+```
+
+The generator writes to [output/](output/) and checks the dated inputs before rendering. New local logs stay out of the edition. If the selected data changes, review the analysis and captions before updating the input digest. The [run list](scripts/publication.json) identifies the four source logs.
+
+</details>
+
+## Credits and feedback
+
+Built in New York by [Gary AI](https://github.com/getgary-ai), independently of BetaNYC. The servers, questions and original expected tools are BetaNYC’s work, used under their MIT licenses. This repository is [MIT licensed](LICENSE).
+
+If a different tool could answer a question, [open an issue](https://github.com/getgary-ai/betanyc-mcp-evals/issues) with the server, question ID and a call that demonstrates it.

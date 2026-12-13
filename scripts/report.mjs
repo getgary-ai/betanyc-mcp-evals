@@ -1,106 +1,124 @@
 #!/usr/bin/env node
-// Writes RESULTS.md from every run in runs/: a score table, then each miss with the question,
-// the tool BetaNYC's eval names, and the tools the model called.
+// Regrade recorded paths with the current labels. The publication uses an explicit
+// run list so a new local eval cannot silently change a dated figure.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, listRuns, loadServers, loadSnapshots, loadCorrections } from "../src/config.mjs";
-import { SEP, grade } from "../src/prompt.mjs";
+import { parseArgs } from "node:util";
+import { ROOT, listRuns, loadSnapshots, loadCorrections } from "../src/config.mjs";
+import { SEP } from "../src/prompt.mjs";
+import { regrade } from "../src/results.mjs";
 
-// Every run is graded again here from the tools it called, against today's corrections.json, so a
-// correction applies to old runs too. A run stops when the model calls an accepted tool, so the
-// calls it recorded are enough to grade it.
-const accepts = new Map(loadSnapshots().flatMap((s) => s.questions.map((q) => [`${s.id}/${q.id}`, q])));
-const regrade = (r) => {
-  if (r.result === "error") return r;
-  const q = accepts.get(`${r.server}/${r.id}`);
-  const path = r.path ?? (r.picked ? [{ tool: r.picked }] : []);
-  const g = (tool) => grade({ expectedServer: r.server, expected: q.accept, picked: tool, prefix: true });
-  const first = g(path[0]?.tool ?? null);
-  const reached = path.some((p) => g(p.tool) === "right");
-  return {
-    ...r,
-    path,
-    first,
-    result: first === "right" ? "right" : reached ? "right_after_setup" : first,
-    expected: q.accept.map((t) => `${r.server}${SEP}${t}`).join(" or "),
-    corrected: q.corrected,
-  };
-};
-const runs = listRuns().map((f) => {
-  const lines = readFileSync(join(ROOT, "runs", f), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const { values } = parseArgs({ options: { published: { type: "boolean" }, "include-legacy": { type: "boolean" }, json: { type: "boolean" } } });
+const servers = loadSnapshots();
+const questions = new Map(servers.flatMap((s) => s.questions.map((q) => [`${s.id}/${q.id}`, q])));
+// Keep README links to run numbers stable when reporting additional local runs.
+const published = JSON.parse(readFileSync(join(ROOT, "scripts/publication.json"), "utf8"));
+const files = values.published ? published : [...new Set([...published, ...listRuns()])];
+const runs = files.map((file) => {
+  const lines = readFileSync(join(ROOT, "runs", file), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const meta = { turns: 1, instructions: false, ...lines[0]._run };
-  const rows = lines.slice(1).filter((r) => !accepts.get(`${r.server}/${r.id}`)?.excluded);
-  return { file: f, meta, rows: rows.map(regrade) };
-});
-if (!runs.length) {
-  console.error("No runs yet. Run: npm run eval -- --help");
-  process.exit(1);
+  if (!meta.instructions && !published.includes(file) && !values["include-legacy"]) return null;
+  const rows = [];
+  for (const row of lines.slice(1)) {
+    const q = questions.get(`${row.server}/${row.id}`);
+    if (!q) throw new Error(`${file}: unknown question ${row.server} ${row.id}`);
+    if (!q.excluded) rows.push(regrade(row, q));
+  }
+  return { file, meta, rows };
+}).filter(Boolean);
+if (!runs.length) throw new Error("No runs yet. Run npm run eval first.");
+if (values.json) {
+  const catalog = servers.map(({ id, tools, questions }) => ({ id, tools: tools.length, questions }));
+  process.stdout.write(JSON.stringify({ catalog, runs }));
+} else {
+  writeFileSync(join(ROOT, "RESULTS.md"), markdown());
+  console.log(`RESULTS.md: ${runs.length} run(s)`);
 }
 
-const servers = loadServers();
-const ok = (r) => r.result !== "error";
-const pct = (n, d) => (d ? `${n}/${d} (${Math.round((100 * n) / d)}%)` : "-");
-const modeName = (m) => (m.mode === "all" ? "all servers" : "one server");
-const cell = (rows, r) => {
-  const graded = rows.filter(ok);
-  const first = graded.filter((x) => x.first === "right").length;
-  if (r.meta.turns === 1) return pct(first, graded.length);
-  const within = graded.filter((x) => x.result === "right" || x.result === "right_after_setup").length;
-  return `${pct(first, graded.length)} / ${pct(within, graded.length)}`;
-};
-const colName = (r) => `${r.meta.label}, ${modeName(r.meta)}` + (r.meta.turns > 1 ? `<br>first call / within ${r.meta.turns} turns` : "<br>first call");
-
-const out = [
-  "# Results",
-  "",
-  "Right = the model called the tool BetaNYC's own eval names for that question (or one this eval also accepts, marked *), on that question's server.",
-  "",
-  "- **First call**: the model's first tool call was the right one.",
-  "- **Within N turns**: the model may first call other tools (look up a station ID, check which version of the law is loaded); the real server answers them, and the model goes on. Right if it reaches the expected tool within N model turns.",
-  "- **One server**: the model sees only the server the question was written for. **All servers**: it sees all eight at once.",
-  `- For ${[...loadCorrections().values()].filter((c) => c.accept).length} questions this eval also accepts a tool BetaNYC's eval does not name, marked * below; ${[...loadCorrections().values()].filter((c) => c.exclude).length} question is left out of the score. Each is explained in [Corrections](#corrections).`,
-  "",
-  `| Server | ${runs.map(colName).join(" | ")} |`,
-  `|---|${runs.map(() => "---").join("|")}|`,
-];
-for (const s of servers) {
-  const cells = runs.map((r) => cell(r.rows.filter((x) => x.server === s.id), r));
-  if (cells.some((c) => c !== "-")) out.push(`| [${s.id}](https://github.com/${s.repo}) | ${cells.join(" | ")} |`);
-}
-out.push(`| **All** | ${runs.map((r) => `**${cell(r.rows, r)}**`).join(" | ")} |`, "");
-
-const esc = (t) => String(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
-for (const r of runs) {
-  out.push(`## ${r.meta.label}, ${modeName(r.meta)}`, "", `Run \`${r.file}\` on ${r.meta.date}, ${r.meta.backend} backend, model \`${r.meta.model}\`, up to ${r.meta.turns} turn(s).`, "");
-  if (!r.meta.instructions) out.push("This run predates a fix: the servers' own instructions were not in the system prompt, only their tool descriptions. Clients differ here (some pass server instructions to the model, some do not), but later runs include them, so compare with care.", "");
-  const other = r.rows.filter((x) => x.path.some((p) => p.tool && p.tool.split(SEP)[0] !== x.server));
-  if (r.meta.mode === "all") {
-    out.push(`Questions where the model called a tool on a different server than the question's: **${other.length}**.`, "");
+function markdown() {
+  const esc = (t) => String(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
+  const pct = (n, d) => d ? `${n}/${d} (${(100 * n / d).toFixed(1)}%)` : "-";
+  const mode = (r) => r.meta.mode === "one" ? "One" : "All";
+  const score = (rows, turn = Infinity) => {
+    const graded = rows.filter((x) => x.result !== "error");
+    return pct(graded.filter((x) => turn === 0 ? x.first === "right" : x.matchTurn != null && x.matchTurn <= turn).length, graded.length);
+  };
+  const changes = [...loadCorrections().values()];
+  const excluded = changes.filter((c) => c.exclude);
+  const out = [
+    "# Tool choice by run",
+    "",
+    "[Overview](README.md) · [Research report](output/pdf/tool-choice-study.pdf) · [Label review](#corrections)",
+    "",
+    "A match requires an accepted tool name on the expected server. One reply can list several calls. The first reply column counts a match anywhere in that reply. The final column of scores includes later turns. We don’t grade arguments or answers.",
+    "",
+    "Each row links to the calls behind the score. One-server runs show only the relevant server. All-server runs show the full catalog. The instructions column records whether the prompt included server instructions. Errors are excluded from denominators.",
+    "",
+    "| Run | Model | Servers | Instructions | First call | First reply | By limit | Errors |",
+    "|---|---|---|---|---:|---:|---:|---:|",
+  ];
+  for (const [i, r] of runs.entries()) {
+    const replies = r.meta.turns > 1 || r.meta.instructions;
+    const within = r.meta.turns > 1 ? `${score(r.rows)} in ${r.meta.turns} turns` : "—";
+    out.push(`| [${i+1}](#run-${i+1}) | \`${esc(r.meta.label)}\` | ${mode(r)} | ${r.meta.instructions ? "Yes" : "No"} | ${score(r.rows, 0)} | ${replies ? score(r.rows, 1) : "—"} | ${within} | ${r.rows.filter((x) => x.result === "error").length} |`);
   }
-  const shown = r.rows.filter((x) => x.result !== "right");
-  if (!shown.length) {
-    out.push("Every question right on the first call.", "");
-    continue;
+  for (const [i, r] of runs.entries()) {
+    for (const retry of r.meta.retried ?? []) {
+      out.push("", `**Run ${i+1} retry.** We retried ${retry.questions} failed requests on ${retry.date}. The table counts each question once, using the latest result.`);
+    }
+    const errors = r.rows.filter((x) => x.result === "error");
+    if (errors.length) out.push("", `**Run ${i+1} coverage.** ${errors.length} requests failed across ${[...new Set(errors.map(x => x.server))].join(", ")}. These questions have no score. Compare runs on shared questions only.`);
   }
-  out.push("| Question | Expected | Called | Result |", "|---|---|---|---|");
-  for (const m of shown) {
-    const called = m.result === "error" ? `error: ${esc(m.error.slice(0, 80))}` : m.path.length ? m.path.map((p) => `\`${p.tool}\``).join(" → ") : "(no tool)";
-    out.push(`| ${m.server} ${m.id}${m.corrected ? "*" : ""}: ${esc(m.q)} | \`${m.expected}\` | ${called} | ${m.result.replaceAll("_", " ")} |`);
+  out.push("", "## Scores by server", "",
+    "Read paired cells as **first call → within the turn limit**. Each question has equal weight in the overall scores.",
+    "", `| Server | ${runs.map((_, i) => `Run ${i+1}`).join(" | ")} |`,
+    `|---|${runs.map(() => "---").join("|")}|`);
+  for (const s of servers) {
+    const cells = runs.map((r) => {
+      const rows = r.rows.filter((x) => x.server === s.id);
+      if (!rows.length) return "-";
+      if (rows.every((x) => x.result === "error")) return "No data";
+      return score(rows, 0) + (r.meta.turns > 1 ? ` → ${score(rows)}` : "");
+    });
+    if (cells.some((c) => c !== "-")) out.push(`| [${s.id}](https://github.com/${s.repo}) | ${cells.join(" | ")} |`);
+  }
+  out.push("", "## Calls to inspect", "",
+    "These tables show every first-call miss and request error. A plus sign joins calls in one reply. An arrow separates turns. An asterisk marks a question with an additional accepted tool.", "");
+  for (const [i, r] of runs.entries()) {
+    out.push(`### Run ${i+1}`, "", `**${esc(r.meta.label)}** · ${mode(r)} server${r.meta.mode === "all" ? "s" : ""} · ${r.meta.turns} turn${r.meta.turns === 1 ? "" : "s"} · ${r.meta.backend} · [${r.meta.date} log](runs/${r.file})`, "");
+    if (r.meta.mode === "all") {
+      const other = r.rows.filter((x) => x.path.some((p) => p.tool && p.tool.split(SEP)[0] !== x.server));
+      out.push(`Calls crossed to another server on **${other.length}** questions. A different tool name still counts as a wrong tool, even on another server.`, "");
+    }
+    const shown = r.rows.filter((x) => x.result !== "right");
+    if (!shown.length) {
+      out.push(r.rows.length ? "Every question matched on the first call." : "No scored questions.", "");
+      continue;
+    }
+    out.push("| Question | Accepted | Called | Outcome |", "|---|---|---|---|");
+    for (const m of shown) {
+      const path = m.path.map((p, j) => {
+        const sep = !j ? "" : p.turn === m.path[j-1].turn ? " + " : " → ";
+        return sep + `\`${esc(p.tool)}\``;
+      }).join("");
+      const called = m.result === "error" ? esc(m.error.slice(0, 80)) : path || "(no tool)";
+      const outcome = m.matchTurn === 1 ? "same reply" : m.matchTurn ? `turn ${m.matchTurn}` : m.result.replaceAll("_", " ");
+      out.push(`| ${m.server} ${m.id}${m.corrected ? "\\*" : ""} · ${esc(m.q)} | \`${m.expected}\` | ${called} | ${outcome} |`);
+    }
+    out.push("");
+  }
+  out.push("## Corrections", "",
+    `BetaNYC tests scripted calls. An assistant may need to search for information the script already supplies. We accept an additional tool on ${changes.filter((c) => c.accept).length} questions and exclude ${excluded.length}. [Review the evidence](corrections.json).`,
+    "", "| Question | BetaNYC's expected tool | Also accepted | Why |", "|---|---|---|---|");
+  for (const c of changes.filter((c) => c.accept)) {
+    out.push(`| ${c.server} ${c.id}: ${esc(c.q)} | \`${c.was}\` | ${c.accept.filter((t) => t !== c.was).map((t) => `\`${t}\``).join(", ")} | ${esc(c.reason)} |`);
   }
   out.push("");
+  if (excluded.length) {
+    out.push("### Excluded questions", "", "| Question | Why |", "|---|---|");
+    for (const c of excluded) out.push(`| ${c.server} ${c.id}: ${esc(c.q)} | ${esc(c.reason)} |`);
+    out.push("");
+  }
+  out.push("Every other question was read against the server's tool descriptions on 2026-12-13 and kept as BetaNYC wrote it. The ones that looked doubtful and were checked are listed under `kept_after_review` in corrections.json.", "");
+  return out.join("\n");
 }
-
-out.push("## Corrections", "", "BetaNYC's evals were written to check each server's answers to scripted calls, not which tool an assistant picks. So in a few questions the scripted call already holds the answer (the section number, say). For these, this eval accepts the tool an assistant would have to use. Full entries, with what was checked and when: [corrections.json](corrections.json).", "", "| Question | BetaNYC's expected tool | Also accepted | Why |", "|---|---|---|---|");
-for (const c of [...loadCorrections().values()].filter((c) => c.accept)) {
-  out.push(`| ${c.server} ${c.id}: ${esc(c.q)} | \`${c.was}\` | ${c.accept.filter((t) => t !== c.was).map((t) => `\`${t}\``).join(", ")} | ${esc(c.reason)} |`);
-}
-out.push("");
-const excluded = [...loadCorrections().values()].filter((c) => c.exclude);
-if (excluded.length) {
-  out.push("Left out of the score:", "", "| Question | Why |", "|---|---|");
-  for (const c of excluded) out.push(`| ${c.server} ${c.id}: ${esc(c.q)} | ${esc(c.reason)} |`);
-  out.push("");
-}
-out.push("Every other question was read against the server's tool descriptions on 2026-12-13 and kept as BetaNYC wrote it. The ones that looked doubtful and were checked are listed under `kept_after_review` in corrections.json.", "");
-writeFileSync(join(ROOT, "RESULTS.md"), out.join("\n"));
-console.log(`RESULTS.md: ${runs.length} run(s)`);
