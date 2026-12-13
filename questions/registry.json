@@ -1,0 +1,250 @@
+{
+  "_source": "https://github.com/BetaNYC/ny-data-registry-mcp/blob/e56e2a375148f5d5a2c31e81b4cac7a907c2dbbd/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "Does Erie County publish parcel data?",
+      "expected": "list_sources_for_place",
+      "expected_all": [
+        "list_sources_for_place",
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "What is the Socrata domain for state health data?",
+      "expected": "how_to_query",
+      "expected_all": [
+        "how_to_query"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "Which NY portals have anything on lead pipes?",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "What joins to 311 by BBL?",
+      "expected": "find_joinable",
+      "expected_all": [
+        "find_joinable"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "rodent",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "parcels",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "Does Buffalo have an open data portal?",
+      "expected": "list_sources_for_place",
+      "expected_all": [
+        "list_sources_for_place"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "Where is New York City's open data portal?",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "Where is New York State's GIS data?",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "Is the City of Albany's open data portal up?",
+      "expected": "list_sources_for_place",
+      "expected_all": [
+        "list_sources_for_place"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "How do I query NYC Council legislation?",
+      "expected": "how_to_query",
+      "expected_all": [
+        "how_to_query"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "What is Nassau County's Socrata domain?",
+      "expected": "how_to_query",
+      "expected_all": [
+        "how_to_query"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q13",
+      "q": "Suffolk County parcel data?",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q14",
+      "q": "What does Monroe County publish?",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q15",
+      "q": "Does Syracuse have open data?",
+      "expected": "list_sources_for_place",
+      "expected_all": [
+        "list_sources_for_place"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q16",
+      "q": "NYC street trees",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q17",
+      "q": "COVID hospitalizations in New York State",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q18",
+      "q": "NY Lottery winning numbers",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q19",
+      "q": "Westchester municipal boundaries",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q20",
+      "q": "DEC environmental remediation sites",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q21",
+      "q": "Who owns this building? (landlord data)",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q22",
+      "q": "Statewide climate and weather station data",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q23",
+      "q": "Does Tompkins County have a portal?",
+      "expected": "list_sources_for_place",
+      "expected_all": [
+        "list_sources_for_place"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q24",
+      "q": "Buffalo 311 requests",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q25",
+      "q": "Is the Long Island Index still live?",
+      "expected": "find_sources",
+      "expected_all": [
+        "find_sources"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q26",
+      "q": "NYC 311 data as CSV",
+      "expected": "search_datasets",
+      "expected_all": [
+        "search_datasets"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q27",
+      "q": "How do I get NYC 311 service-request status?",
+      "expected": "how_to_query",
+      "expected_all": [
+        "how_to_query"
+      ],
+      "expected_known": true
+    }
+  ]
+}

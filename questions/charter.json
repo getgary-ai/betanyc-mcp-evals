@@ -1,0 +1,161 @@
+{
+  "_source": "https://github.com/BetaNYC/nyc-charter-laws-rules/blob/ebd6125825f9567fb0dca03678b6ce62780278f2/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "Which Charter section sets up the Independent Budget Office?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "Where is the City Administrative Procedure Act's rulemaking section in the Charter?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "What does the Charter say about the Uniform Land Use Review Procedure?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "Which Charter section covers civilian complaints against police officers?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "Which Charter section sets up community boards?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "Which Charter section creates the Office of Administrative Trials and Hearings?",
+      "expected": "get_section",
+      "expected_all": [
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "What are Chapter 1 and Chapter 2 of the Charter about?",
+      "expected": "get_title",
+      "expected_all": [
+        "get_title",
+        "get_title"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "Where is NYC's Open Data Law in the Administrative Code?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "What is the penalty for a sidewalk shed left up too long?",
+      "expected": "search",
+      "expected_all": [
+        "search",
+        "get_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "How long can a sidewalk shed stay up?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "Which Charter sections deal with the sinking fund?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "How current is the law text this server has?",
+      "expected": "get_version",
+      "expected_all": [
+        "get_version"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q13",
+      "q": "Is it illegal to leave my car engine idling?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q14",
+      "q": "How warm does my landlord have to keep my apartment in winter?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q15",
+      "q": "Where is smoking banned in NYC?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q16",
+      "q": "How many terms can a city council member serve?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q17",
+      "q": "Who appoints the police commissioner?",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    }
+  ]
+}

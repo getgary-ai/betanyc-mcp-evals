@@ -1,0 +1,114 @@
+{
+  "_source": "https://github.com/BetaNYC/nyc-council-mcp/blob/1e798dd2b8e272ad19541371c2258a04d7818122/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "Who represents Council District 1 today?",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "Who was the Council Member for District 3 in June 2020?",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "Who held District 33 at the start of 2015?",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "Who represented District 51 (Staten Island) in 2010?",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "Who represented District 36 in March 2023?",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "Who represents District 3 today? (The City's terms file has no current term for it.)",
+      "expected": "district_member",
+      "expected_all": [
+        "district_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "Which bill became Local Law 59 of 2024?",
+      "expected": "get_matter",
+      "expected_all": [
+        "get_matter"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "What is the status of Int 0349-2024, and which committee had it?",
+      "expected": "get_matter",
+      "expected_all": [
+        "get_matter"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "Find the bill requiring quarterly reports on removals of people experiencing homelessness.",
+      "expected": "search_legislation",
+      "expected_all": [
+        "search_legislation"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "How did the full Council vote on Int 0349-2024?",
+      "expected": "vote_breakdown",
+      "expected_all": [
+        "vote_breakdown"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "How did the Finance Committee vote on Res 0551-2026?",
+      "expected": "vote_breakdown",
+      "expected_all": [
+        "vote_breakdown"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "Which committee is Int 0976-2026 in, and has it passed?",
+      "expected": "get_matter",
+      "expected_all": [
+        "get_matter"
+      ],
+      "expected_known": true
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "servers": [
+    {
+      "id": "openleg",
+      "repo": "BetaNYC/nys-openlegislation-mcp",
+      "commit": "0b9c31e38a9b9cc4eec1d1fdd423173bd368d552",
+      "entry": "dist/index.js",
+      "env": {
+        "NYS_LEGISLATION_API_KEY": "placeholder-tools-list-only"
+      },
+      "_env_note": "The server refuses to start with no key and no local corpus. Listing tools sends nothing to the API, so a placeholder is enough."
+    },
+    {
+      "id": "registry",
+      "repo": "BetaNYC/ny-data-registry-mcp",
+      "commit": "e56e2a375148f5d5a2c31e81b4cac7a907c2dbbd",
+      "entry": "dist/index.js"
+    },
+    {
+      "id": "council",
+      "repo": "BetaNYC/nyc-council-mcp",
+      "commit": "1e798dd2b8e272ad19541371c2258a04d7818122",
+      "entry": "dist/index.js",
+      "env": {
+        "LEGISTAR_TOKEN": "placeholder-tools-list-only",
+        "LEGISTAR_DB_PATH": "${DIR}/placeholder.db"
+      },
+      "touch": [
+        "placeholder.db"
+      ],
+      "rebuild": [
+        "better-sqlite3"
+      ],
+      "_env_note": "Hybrid mode, the README's recommended setup: live and local tools both listed. The server only checks that the index file exists before listing tools; the token is never sent."
+    },
+    {
+      "id": "nyc311",
+      "repo": "BetaNYC/nyc-311-mcp",
+      "commit": "8253dddde36955ca5c9454b27c91e468672ee8ab",
+      "entry": "dist/index.js"
+    },
+    {
+      "id": "charter",
+      "repo": "BetaNYC/nyc-charter-laws-rules",
+      "commit": "ebd6125825f9567fb0dca03678b6ce62780278f2",
+      "entry": "dist/index.js"
+    },
+    {
+      "id": "checkbook",
+      "repo": "BetaNYC/nyc-checkbook-mcp",
+      "commit": "21a7bc50173a07f72df383265087796e68114621",
+      "entry": "dist/index.js"
+    },
+    {
+      "id": "mta",
+      "repo": "BetaNYC/mta-mcp",
+      "commit": "7393dd8761eef621fe7cbb5ce39c88c3f282a012",
+      "entry": "dist/index.js"
+    },
+    {
+      "id": "record",
+      "repo": "BetaNYC/nyc-record-mcp",
+      "commit": "b0468e901c09f2c645f0d06f2637c0054e94b999",
+      "entry": "dist/index.js"
+    }
+  ]
+}

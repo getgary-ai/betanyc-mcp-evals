@@ -1,0 +1,712 @@
+{
+  "repo": "BetaNYC/nyc-checkbook-mcp",
+  "commit": "21a7bc50173a07f72df383265087796e68114621",
+  "server": {
+    "name": "nyc-checkbook-mcp",
+    "version": "1.8.0"
+  },
+  "instructions": "NYC spending, contracts, budget, payroll and revenue from Checkbook NYC, the NYC Comptroller's financial transparency site, by BetaNYC. Fiscal years: the NYC fiscal year runs July 1 to June 30 and is named for the year it ends (FY2025 is July 2024 to June 2025). Agency codes are 3 digits, for example '858' for OTI/DoITT, '056' for NYPD, '040' for Education, '841' for DOT, '846' for Parks, '057' for FDNY. To check a code, call search_budget with that agency_code and page_size 1 and read the agency field. Vendor names: the contracts API has no vendor-name filter, only vendor_code, and no name-to-code lookup. To find a vendor's contracts by name, call search_spending with payee_name, read the contract_id from those checks, then call get_contract or search_contracts with it. Many contracts are held by resellers, so a product or software name may not match the contract's own vendor. Contract field names follow the API's own domain and are not normalized: registered expense and all use prime_contract_* names (prime_contract_id, prime_contract_purpose, ...); registered revenue and every pending search use plain names (contract_id, purpose, agency, ...). When someone asks where an answer's data comes from, how current or accurate it is, whether it is official, or how to check, cite, or correct it, call about_data (with a topic for one kind of data or one tool) and answer from it, naming the source and its publisher. about_data gives each source one of three answers on whether it is official. \"Publisher: … BetaNYC did not modify it.\" means it is the publisher's own record. \"BetaNYC modified this data\" means this copy is not the official record; say what BetaNYC did, name the official record and give its link. \"BetaNYC produced this\" means BetaNYC built or collected it, and it is not an official record either. Never call data official when BetaNYC modified or produced it. For who built this server, call about_betanyc; for recent fixes and corrections, call whats_changed.",
+  "tools": [
+    {
+      "name": "smart_search",
+      "description": "DISABLED BY DEFAULT (opt in with CHECKBOOK_ENABLE_SMART_SEARCH=1). The checkbooknyc.com /smart_search endpoint is not a supported Checkbook NYC API endpoint — it is a WAF-fronted, JavaScript-rendered web page — so this server does not call it by default. Prefer the structured tools: search_spending(payee_name=…) to find checks paid to a named vendor, search_contracts for contract filters. When disabled (or when opted-in but WAF-blocked) this returns structured fallback guidance rather than data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search term — product name, vendor name, keyword, or phrase"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results to return (default 25, max 100)"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_contracts",
+      "description": "Search NYC registered and pending contracts with structured filters. Filter by agency, vendor_code, contract ID, date range, amount range, industry, MWBE category, and more. No vendor-name filter (vendor_code only). To find contracts by vendor name: search_spending payee_name, then its contract_id. KNOWN API LIMITATION: registered revenue contracts (category 'revenue') with fiscal_year return no rows from Checkbook NYC (a match count, no records), so the tool refuses that combination without sending a request; omit fiscal_year and filter by dates instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "pending"
+            ],
+            "default": "registered",
+            "description": "Contract status (default: registered)"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "revenue",
+              "all"
+            ],
+            "default": "expense",
+            "description": "Contract category (default: expense). Fields: registered expense/all use prime_contract_*; registered revenue and pending use plain names (contract_id, purpose)."
+          },
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "vendor_name": {
+            "type": "string",
+            "description": "NOT SUPPORTED: no vendor-name filter. Use vendor_code. To find contracts by vendor name: search_spending payee_name, then its contract_id."
+          },
+          "vendor_code": {
+            "type": "string",
+            "description": "Vendor identification code (the only vendor filter for contracts)"
+          },
+          "contract_id": {
+            "type": "string",
+            "description": "Contract number, e.g. 'CT185820201424467'"
+          },
+          "amount_min": {
+            "type": "number",
+            "description": "Minimum current contract amount"
+          },
+          "amount_max": {
+            "type": "number",
+            "description": "Maximum current contract amount"
+          },
+          "start_date_from": {
+            "type": "string",
+            "description": "Contract start date range begin (YYYY-MM-DD)"
+          },
+          "start_date_to": {
+            "type": "string",
+            "description": "Contract start date range end (YYYY-MM-DD)"
+          },
+          "end_date_from": {
+            "type": "string",
+            "description": "Contract end date range begin (YYYY-MM-DD)"
+          },
+          "end_date_to": {
+            "type": "string",
+            "description": "Contract end date range end (YYYY-MM-DD)"
+          },
+          "award_method": {
+            "type": "string",
+            "description": "Award method code"
+          },
+          "mwbe_category": {
+            "type": "string",
+            "description": "M/WBE category code"
+          },
+          "industry": {
+            "type": "string",
+            "description": "Industry code"
+          },
+          "contract_type": {
+            "type": "string",
+            "description": "Contract type code"
+          },
+          "purpose": {
+            "type": "string",
+            "description": "Contract purpose keyword (server-side 'contains' match). Live-verified 2026-07-28. purpose='software' returned 168 of 19,139 registered/expense FY2025."
+          },
+          "pin": {
+            "type": "string",
+            "description": "Contract PIN / tracking number. Live-verified 2026-07-28. An exact PIN returned exactly 1 record."
+          },
+          "registration_date_from": {
+            "type": "string",
+            "description": "Registration date range begin (YYYY-MM-DD). Registered contracts only. Live-verified 2026-07-28."
+          },
+          "registration_date_to": {
+            "type": "string",
+            "description": "Registration date range end (YYYY-MM-DD). Registered contracts only. Live-verified 2026-07-28. A 6-month range returned 9,599 of 19,139."
+          },
+          "received_date_from": {
+            "type": "string",
+            "description": "Received date range begin (YYYY-MM-DD). Pending contracts only (registered use registration_date). Live-verified 2026-07-28. An open-ended range returned the full pending set."
+          },
+          "received_date_to": {
+            "type": "string",
+            "description": "Received date range end (YYYY-MM-DD). Pending contracts only. Live-verified 2026-07-28."
+          },
+          "contract_includes_sub_vendors": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99,
+            "description": "Sub-vendor flag: 1 = contracts that include sub-vendors. Registered contracts only. Live-verified 2026-07-28. 1 returned 3,246 of 19,139 registered/expense FY2025; 0 returned 0. This is an INTEGER, not a status code — the API rejects a non-numeric value with \"is not of data type integer\", and it does so as HTTP 200 with a plain-text (non-XML) body, which parses as an empty response. Note the response column of the same name reports 'N/A', so an observed column value cannot be fed back in as a filter value."
+          },
+          "include_sub_vendors": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include sub-vendor / subcontractor detail columns (sub_vendor, sub_vendor_mwbe_category, sub_contract_current_amount, etc.) in the response. Applies to registered expense/all contracts only; ignored for status='pending' and for category='revenue', whose domains list no sub-vendor columns."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_contract",
+      "description": "Look up a single NYC contract by its contract ID. Returns full contract details. Use this after finding a contract ID via search_contracts or search_spending. Fields: registered expense/all use prime_contract_*; registered revenue and pending use plain names (contract_id, purpose).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contract_id": {
+            "type": "string",
+            "description": "Contract ID, e.g. 'CT185820201424467' or 'DO185820252009241'"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "pending"
+            ],
+            "default": "registered",
+            "description": "Contract status (default: registered)"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "revenue"
+            ],
+            "default": "expense",
+            "description": "Contract category (default: expense)"
+          }
+        },
+        "required": [
+          "contract_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_spending",
+      "description": "Search NYC spending (check) records. Filter by agency, payee, contract, date range, amount, or expense category. Either fiscal_year or issue_date_from is required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "payee_name": {
+            "type": "string",
+            "description": "Payee (vendor) name. The way to find a vendor's contracts: read contract_id from the checks."
+          },
+          "contract_id": {
+            "type": "string",
+            "description": "Filter spending by contract ID"
+          },
+          "issue_date_from": {
+            "type": "string",
+            "description": "Check issue date range start (YYYY-MM-DD)"
+          },
+          "issue_date_to": {
+            "type": "string",
+            "description": "Check issue date range end (YYYY-MM-DD)"
+          },
+          "amount_min": {
+            "type": "number",
+            "description": "Minimum check amount"
+          },
+          "amount_max": {
+            "type": "number",
+            "description": "Maximum check amount"
+          },
+          "expense_category": {
+            "type": "string",
+            "description": "Expense category code"
+          },
+          "spending_category": {
+            "type": "string",
+            "description": "'c' for capital, 'e' for expense"
+          },
+          "mwbe_category": {
+            "type": "string",
+            "description": "M/WBE category code"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_budget",
+      "description": "Search NYC budget data by agency, department, fiscal year, or budget code.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "department_code": {
+            "type": "string",
+            "description": "Department code"
+          },
+          "budget_code": {
+            "type": "string",
+            "description": "Budget code"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_payroll",
+      "description": "Search NYC payroll records by agency, job title, pay frequency, pay date, or amount range. Requires fiscal_year or calendar_year. NOTE: the Checkbook NYC API does not expose employee names — payroll data is aggregated by agency/title/pay date. There is no employee-name search.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2026'. Either fiscal_year or calendar_year is required."
+          },
+          "calendar_year": {
+            "type": "string",
+            "description": "Calendar year, e.g. '2025'. Either fiscal_year or calendar_year is required."
+          },
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "title": {
+            "type": "string",
+            "description": "Job title (partial match)"
+          },
+          "pay_frequency": {
+            "type": "string",
+            "description": "Pay frequency, e.g. 'BI-WEEKLY', 'SUPPLEMENTAL'"
+          },
+          "pay_date_from": {
+            "type": "string",
+            "description": "Pay date range start (YYYY-MM-DD)"
+          },
+          "pay_date_to": {
+            "type": "string",
+            "description": "Pay date range end (YYYY-MM-DD)"
+          },
+          "amount_min": {
+            "type": "number",
+            "description": "Minimum payment amount"
+          },
+          "amount_max": {
+            "type": "number",
+            "description": "Maximum payment amount"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_revenue",
+      "description": "Search NYC revenue data by agency, revenue category/class/source, fund class, or fiscal year.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2026'"
+          },
+          "budget_fiscal_year": {
+            "type": "string",
+            "description": "Budget fiscal year, e.g. '2026'"
+          },
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "revenue_category": {
+            "type": "string",
+            "description": "2-character revenue category code (not the category name)"
+          },
+          "revenue_class": {
+            "type": "string",
+            "description": "Revenue class code"
+          },
+          "revenue_source": {
+            "type": "string",
+            "description": "Revenue source code"
+          },
+          "fund_class": {
+            "type": "string",
+            "description": "Fund class code"
+          },
+          "funding_class": {
+            "type": "string",
+            "description": "Funding class code"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_agency_spending",
+      "description": "Get all spending for a specific NYC agency in a fiscal year. A convenience wrapper around search_spending for agency-level financial overview.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agency_code": {
+            "type": "string",
+            "description": "3-digit agency code, e.g. '056' for NYPD, '040' for Education"
+          },
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "required": [
+          "agency_code",
+          "fiscal_year"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_nycedc_contracts",
+      "description": "Search NYCEDC / Other Government Entities (OGE) contracts (Checkbook domain Contracts_OGE). These are separate from citywide contracts and cover economic-development-corporation and other-government-entity agreements. Registered expense contracts only. Filter by fiscal year, vendor, entity contract number, OGE agency code, award method, expense category, budget name, commodity line, amount, and date ranges.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "vendor_name": {
+            "type": "string",
+            "description": "Prime vendor name (first 3 characters matched). The vendor may be a reseller, not the product's maker."
+          },
+          "contract_id": {
+            "type": "string",
+            "description": "Contract number"
+          },
+          "entity_contract_number": {
+            "type": "string",
+            "description": "OGE entity contract number"
+          },
+          "other_government_entities_code": {
+            "type": "string",
+            "description": "OGE agency code (identifies the other government entity)"
+          },
+          "award_method": {
+            "type": "string",
+            "description": "Award method code"
+          },
+          "expense_category": {
+            "type": "string",
+            "description": "Expense category code"
+          },
+          "budget_name": {
+            "type": "string",
+            "description": "Budget name (first 3 characters matched)"
+          },
+          "commodity_line": {
+            "type": "string",
+            "description": "Commodity line code (EDC contracts)"
+          },
+          "pin": {
+            "type": "string",
+            "description": "Contract PIN / tracking number"
+          },
+          "amount_min": {
+            "type": "number",
+            "description": "Minimum current contract amount"
+          },
+          "amount_max": {
+            "type": "number",
+            "description": "Maximum current contract amount"
+          },
+          "start_date_from": {
+            "type": "string",
+            "description": "Start date range begin (YYYY-MM-DD)"
+          },
+          "start_date_to": {
+            "type": "string",
+            "description": "Start date range end (YYYY-MM-DD)"
+          },
+          "end_date_from": {
+            "type": "string",
+            "description": "End date range begin (YYYY-MM-DD)"
+          },
+          "end_date_to": {
+            "type": "string",
+            "description": "End date range end (YYYY-MM-DD)"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_nycha_contracts",
+      "description": "Search NYCHA (New York City Housing Authority) contracts (Checkbook domain Contracts_NYCHA). These are separate from citywide contracts and are reported at release / line-item granularity (purchase-order releases, funding source, program/project). Filter by fiscal year, vendor, purchase-order type, responsibility center, contract type, industry, amount, and date ranges (including approved date). Results carry a year field only when you filter by fiscal_year; without fiscal_year they carry no year or fiscal-year field. When the year matters, filter by fiscal_year (one call per year). start_date, end_date, and approved_date are per record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year, e.g. '2024'"
+          },
+          "vendor_name": {
+            "type": "string",
+            "description": "Vendor name (contains match). The vendor may be a reseller, not the product's maker."
+          },
+          "vendor_code": {
+            "type": "string",
+            "description": "Vendor number / code"
+          },
+          "contract_id": {
+            "type": "string",
+            "description": "Contract ID"
+          },
+          "purchase_order_type": {
+            "type": "string",
+            "description": "Purchase order type code"
+          },
+          "responsibility_center": {
+            "type": "string",
+            "description": "Responsibility center code"
+          },
+          "contract_type": {
+            "type": "string",
+            "description": "Contract type code"
+          },
+          "award_method": {
+            "type": "string",
+            "description": "Award method code"
+          },
+          "industry": {
+            "type": "string",
+            "description": "Industry type code"
+          },
+          "other_government_entities_code": {
+            "type": "string",
+            "description": "NYCHA agency code"
+          },
+          "purpose": {
+            "type": "string",
+            "description": "Contract purpose (contains match)"
+          },
+          "pin": {
+            "type": "string",
+            "description": "PO header ID / PIN"
+          },
+          "amount_min": {
+            "type": "number",
+            "description": "Minimum contract amount"
+          },
+          "amount_max": {
+            "type": "number",
+            "description": "Maximum contract amount"
+          },
+          "start_date_from": {
+            "type": "string",
+            "description": "Start date range begin (YYYY-MM-DD)"
+          },
+          "start_date_to": {
+            "type": "string",
+            "description": "Start date range end (YYYY-MM-DD)"
+          },
+          "end_date_from": {
+            "type": "string",
+            "description": "End date range begin (YYYY-MM-DD)"
+          },
+          "end_date_to": {
+            "type": "string",
+            "description": "End date range end (YYYY-MM-DD)"
+          },
+          "approved_date_from": {
+            "type": "string",
+            "description": "Release approved date range begin (YYYY-MM-DD)"
+          },
+          "approved_date_to": {
+            "type": "string",
+            "description": "Release approved date range end (YYYY-MM-DD)"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Page number, 1-based (default: 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 50,
+            "description": "Results per page (default: 50, max: 20000)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "whats_changed",
+      "description": "What has changed in this server, its data and its website, newest first, from the project's WHATS-CHANGED.md: new tools and pages, new data, data fixes, and corrections when BetaNYC published something wrong. Each correction says what to re-check if you used the old numbers. Call this before relying on a figure you got from this server earlier, or when a user asks whether something was fixed. Filter with since (YYYY-MM-DD; also keeps older entries that have an update on or after that date) and tag (Site, Data, MCP or Correction).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Only changes on or after this date, YYYY-MM-DD"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Only changes with this tag: Site, Data, MCP or Correction (any case; answers use these spellings). Correction lists every correction."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Most entries to return (default 10, max 50)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "about_betanyc",
+      "description": "Who built this server and how to reach them: BetaNYC, a project of the Fund for the City of New York. Returns what BetaNYC is, links to its events, newsletter and donation page, where to report a bug in this server or ask for a new feature (this server's GitHub issues), and this server's name and version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "about_data",
+      "description": "Where this server's data comes from and how far to trust it. For each kind of data: who publishes it and a link, whether it is an official record (only data its publisher published and BetaNYC did not modify is; data BetaNYC modified or produced is not), how it was gathered, what BetaNYC did to it (for example cleaned it, matched it to addresses, joined it with other data, or counted it), how current it is on this server, what it covers and what is missing, the terms of use and the credit line to print, where to check a figure at the official record, where to report an error (to BetaNYC when BetaNYC modified or produced the data, to the publisher for the original records, and to this server's issues for a bug), which tools use it, and corrections that touched it. Call it whenever someone asks where an answer comes from, how current or accurate it is, or how to check or cite it. topic narrows it to one kind of data, or to the data behind one tool (give the tool's name). For who built this server, use about_betanyc. Topics on this server: spending, contracts, budget, payroll, revenue, nycedc-contracts, nycha-contracts, smart-search.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "One kind of data (a source id), or a tool name for the data behind that tool. Any case. Default: all."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ]
+}

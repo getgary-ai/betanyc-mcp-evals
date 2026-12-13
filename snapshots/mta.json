@@ -1,0 +1,216 @@
+{
+  "repo": "BetaNYC/mta-mcp",
+  "commit": "7393dd8761eef621fe7cbb5ce39c88c3f282a012",
+  "server": {
+    "name": "mta-mcp",
+    "version": "0.5.0"
+  },
+  "instructions": "NYC subway service alerts, elevator and escalator outages, and station lookup, from MTA's public feeds, by BetaNYC. Unofficial: BetaNYC is not the MTA, and riders should confirm service at https://www.mta.info before they travel.\n\nIn every answer, MTA's own fields are as MTA published them. What BetaNYC works out from them is kept apart in a `betanyc` object: for an alert, its effect, whether it counts as a disruption, whether it is planned work, whether its alert type is recognized, and whether it applies on the date asked about (a live alert with no end time is current now, not a forecast for a later date); for an outage, how it was placed at a station and MTA's inventory details. Answers such as `disrupted` are BetaNYC's, not MTA's.\n\nStation names, routes, ADA status and the elevator inventory come from dated copies bundled with this server, which the user must refresh; `snapshot_as_of` gives their dates and `snapshot_warning` flags old ones. Service alerts and outages are read live from MTA, cached up to a minute, and may not be real time.\n\nLong lists come in pages: `paging.showing` says how many there are, and `offset: paging.next_offset` gets the next page. Counts cover every match.\n\nWhen someone asks where an answer's data comes from, how current or accurate it is, whether it is official, or how to check, cite, or correct it, call about_data (with a topic for one kind of data or one tool) and answer from it, naming the source and its publisher. about_data gives each source one of three answers on whether it is official. \"Publisher: … BetaNYC did not modify it.\" means it is the publisher's own record. \"BetaNYC modified this data\" means this copy is not the official record; say what BetaNYC did, name the official record and give its link. \"BetaNYC produced this\" means BetaNYC built or collected it, and it is not an official record either. Never call data official when BetaNYC modified or produced it. For who built this server, call about_betanyc; for recent fixes and corrections, call whats_changed.",
+  "tools": [
+    {
+      "name": "check_route_on_date",
+      "description": "Is a subway route disrupted on a given date, optionally at one station? Dates are interpreted in America/New_York. Answers from MTA's service-alert feed. A station that only GAINS service (an express train running local) is reported as affected but NOT disrupted. Station-level absence is not absence of impact — read station_level_detail before treating disrupted:false as a guarantee. The station carries MTA's ADA status; elevator outages are included only with include_accessibility:true. Each alert's `betanyc` object also says whether it bears on the station, and disrupted is BetaNYC's answer from those readings, not MTA's. disrupted is null when the only disruption found is a live alert with no end time and the date is after today: it is current now, not a forecast; read disrupted_note.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "description": "Subway route as MTA emits it: '6', '4', 'A', 'SI'."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date to check, YYYY-MM-DD, Eastern Time."
+          },
+          "stop_id": {
+            "type": "string",
+            "description": "GTFS parent-station id, e.g. '628' for 68 St-Hunter College."
+          },
+          "station": {
+            "type": "string",
+            "description": "Station name as free text, e.g. '68 St-Hunter College'. Resolved among the stations that serve route_id; if more than one still matches, the candidates are returned instead of a guess. Use stop_id when you already know it."
+          },
+          "include_accessibility": {
+            "type": "boolean",
+            "description": "Also list elevator and escalator outages at the station on this date, with MTA's alternate routes. Needs stop_id or station. Costs one extra request to MTA's elevator feed, so it is off by default."
+          }
+        },
+        "required": [
+          "route_id",
+          "date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_service_alerts",
+      "description": "List MTA subway service alerts active on a date, with optional filters. Defaults to today in America/New_York. Use this for open-ended questions like what is happening on a line this weekend. disrupting_alert_count counts the alerts BetaNYC reads as disruptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "description": "Restrict to one route, e.g. '6'."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date the alert must be active on, YYYY-MM-DD. Defaults to today in Eastern Time."
+          },
+          "alert_type": {
+            "type": "string",
+            "description": "Exact MTA alert_type, e.g. 'Planned - Stops Skipped'. Not a fixed enum: MTA can emit a value this server has not seen."
+          },
+          "planned_only": {
+            "type": "boolean",
+            "description": "Only planned work, identified by an entity id beginning 'lmm:planned_work:' (149 of 150 entities in the reference pull). An observed convention, not an MTA-documented one."
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "reduced",
+              "changed",
+              "delay",
+              "informational",
+              "added",
+              "added_at_local_stops",
+              "unknown"
+            ],
+            "description": "Restrict to one classified effect. 'unknown' means an alert_type this server does not recognize."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Most alerts to return. Default 20, maximum 100."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Skip this many alerts first, to page through. Default 0; each answer's paging.next_offset gives the next one."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "resolve_station",
+      "description": "Resolve free-text station names to GTFS parent-station ids, ranked best first, with the routes serving each and MTA's ADA status. Reads a bundled snapshot of MTA's static GTFS — no network call. Station names are not unique: '125 St' is four different stations on four different lines, so every candidate is returned rather than one guessed. route_id is the disambiguator.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Station name or fragment, e.g. '68 St'."
+          },
+          "route_id": {
+            "type": "string",
+            "description": "Restrict to stations served by this route, e.g. '6'. This is how an ambiguous name is narrowed to one station."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Most stations to return. Default 10, maximum 50."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Skip this many stations first, to page through. Default 0; each answer's paging.next_offset gives the next one."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_accessibility_outages",
+      "description": "Elevator and escalator outages in the subway: in effect now, scheduled, or overlapping one date, with MTA's alternate route for each elevator. With stop_id, rows are placed by equipment ID using MTA's equipment inventory, with name matching as a fallback. Each row's `betanyc` object says how it was placed (matched_by, match_note) and adds the inventory's details for that equipment. Zero matches is not proof of no outage, and no outage is not proof a station is usable; read no_match_note and station_accessibility.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "station": {
+            "type": "string",
+            "description": "Station name as free text, matched loosely."
+          },
+          "stop_id": {
+            "type": "string",
+            "description": "GTFS parent-station id. Rows are placed by equipment ID first, from MTA's equipment inventory. Rows the inventory doesn't cover fall back to matching the station's name. Outages at other stations in the same complex go to complex_outages; name matches that belong to another station go to other_station_outages."
+          },
+          "route_id": {
+            "type": "string",
+            "description": "Only rows whose trainno includes this route, e.g. '6'. Express and shuttle ids are mapped to the names the feed uses: 6X to 6, 7X to 7, FX to F, and GS, FS, H to S."
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, New York time. Returns outages in effect now or scheduled whose window overlaps that day, from the current feed alone. Cannot be combined with upcoming:true."
+          },
+          "upcoming": {
+            "type": "boolean",
+            "description": "false (default) returns outages in effect now; true returns scheduled future outages. true cannot be combined with date."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Most outages to return. Default 50, maximum 200."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Skip this many outages first, to page through. Default 0; each answer's paging.next_offset gives the next one."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "whats_changed",
+      "description": "What has changed in this server, its data and its website, newest first, from the project's WHATS-CHANGED.md: new tools and pages, new data, data fixes, and corrections when BetaNYC published something wrong. Each correction says what to re-check if you used the old numbers. Call this before relying on a figure you got from this server earlier, or when a user asks whether something was fixed. Filter with since (YYYY-MM-DD; also keeps older entries that have an update on or after that date) and tag (Site, Data, MCP or Correction).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Only changes on or after this date, YYYY-MM-DD"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Only changes with this tag: Site, Data, MCP or Correction (any case; answers use these spellings). Correction lists every correction."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Most entries to return (default 10, max 50)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "about_betanyc",
+      "description": "Who built this server and how to reach them: BetaNYC, a project of the Fund for the City of New York. Returns what BetaNYC is, links to its events, newsletter and donation page, where to report a bug in this server or ask for a new feature (this server's GitHub issues), and this server's name and version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "about_data",
+      "description": "Where this server's data comes from and how far to trust it. For each kind of data: who publishes it and a link, whether it is an official record (only data its publisher published and BetaNYC did not modify is; data BetaNYC modified or produced is not), how it was gathered, what BetaNYC did to it (for example cleaned it, matched it to addresses, joined it with other data, or counted it), how current it is on this server, what it covers and what is missing, the terms of use and the credit line to print, where to check a figure at the official record, where to report an error (to BetaNYC when BetaNYC modified or produced the data, to the publisher for the original records, and to this server's issues for a bug), which tools use it, and corrections that touched it. Call it whenever someone asks where an answer comes from, how current or accurate it is, or how to check or cite it. topic narrows it to one kind of data, or to the data behind one tool (give the tool's name). For who built this server, use about_betanyc. Topics on this server: service-alerts, elevator-outages, stations, station-accessibility, elevator-inventory.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "One kind of data (a source id), or a tool name for the data behind that tool. Any case. Default: all."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

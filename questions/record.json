@@ -1,0 +1,123 @@
+{
+  "_source": "https://github.com/BetaNYC/nyc-record-mcp/blob/b0468e901c09f2c645f0d06f2637c0054e94b999/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "When is the next City Planning Commission public hearing?",
+      "expected": "get_notices_by_agency",
+      "expected_all": [
+        "get_notices_by_agency"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "Is there a hearing on the City Environmental Quality Review fee rule?",
+      "expected": "search_notices",
+      "expected_all": [
+        "search_notices"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "Which open City solicitation closes soonest?",
+      "expected": "get_open_solicitations",
+      "expected_all": [
+        "get_open_solicitations"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "How many City Record notices were published on November 17, 2026?",
+      "expected": "get_notices_by_date_range",
+      "expected_all": [
+        "get_notices_by_date_range"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "How many contract awards were published on November 17, 2026?",
+      "expected": "get_notices_by_date_range",
+      "expected_all": [
+        "get_notices_by_date_range"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "What was the most recent sale notice?",
+      "expected": "get_notices_by_type",
+      "expected_all": [
+        "get_notices_by_type"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "What is the newest procurement notice?",
+      "expected": "get_procurement_notices",
+      "expected_all": [
+        "get_procurement_notices"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "Show notices from the Mayor's Office.",
+      "expected": "get_notices_by_agency",
+      "expected_all": [
+        "get_notices_by_agency"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "Show me the next page of public hearings (notices 26 to 50).",
+      "expected": "get_public_hearings",
+      "expected_all": [
+        "get_public_hearings"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "List the last vendor-list notices (the third page of 100).",
+      "expected": "get_notices_by_type",
+      "expected_all": [
+        "get_notices_by_type"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "Is the Department of Correction's elevator maintenance bid still open, and when is it due now?",
+      "expected": "get_open_solicitations",
+      "expected_all": [
+        "get_open_solicitations"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q13",
+      "q": "On the morning of January 7, 2026, is the FDNY EMS dispatch software solicitation still open?",
+      "expected": "get_open_solicitations",
+      "expected_all": [
+        "get_open_solicitations"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "Which Parks notices are in Council District 10?",
+      "expected": "get_notices_by_agency",
+      "expected_all": [
+        "get_notices_by_agency"
+      ],
+      "expected_known": true
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "repo": "BetaNYC/nyc-record-mcp",
+  "commit": "b0468e901c09f2c645f0d06f2637c0054e94b999",
+  "server": {
+    "name": "nyc-record-mcp",
+    "version": "2.0.0"
+  },
+  "instructions": "Notices published in The City Record, New York City's official newspaper, from the City Record Online dataset on NYC Open Data, by BetaNYC. Every City Record tool answers with two text blocks. The first is JSON: showing, more_available and, when more notices match, how_to_get_more (call again with that offset), the notices, and source. Six tools give the notices exactly as published; get_open_solicitations is BetaNYC's arrangement, not the official record. The last block is the Source line with the link and the time it was fetched; cite that line. An empty answer means no notice in the dataset matched, not that none was published. About 88% of notices are Changes in Personnel listings with no notice type: keyword, agency and date searches can be mostly those, and the type tools never return them. search_notices is a full-text search and can be slow for several words; the agency, type and date tools are faster. When someone asks where an answer's data comes from, how current or accurate it is, whether it is official, or how to check, cite, or correct it, call about_data (with a topic for one kind of data or one tool) and answer from it, naming the source and its publisher. about_data gives each source one of three answers on whether it is official. \"Publisher: … BetaNYC did not modify it.\" means it is the publisher's own record. \"BetaNYC modified this data\" means this copy is not the official record; say what BetaNYC did, name the official record and give its link. \"BetaNYC produced this\" means BetaNYC built or collected it, and it is not an official record either. Never call data official when BetaNYC modified or produced it. For who built this server, call about_betanyc; for recent fixes and corrections, call whats_changed.",
+  "tools": [
+    {
+      "name": "search_notices",
+      "description": "Full-text search across all NYC City Record notices. Returns recent matching notices sorted by date.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search term"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_notices_by_agency",
+      "description": "Get City Record notices published by a specific city agency (partial name match).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agency_name": {
+            "type": "string",
+            "description": "Agency name or partial name, e.g. 'DCAS', 'Parks'"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "required": [
+          "agency_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_notices_by_type",
+      "description": "Get notices of one type; notice_type lists the types.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notice_type": {
+            "type": "string",
+            "enum": [
+              "Solicitation",
+              "Award",
+              "Intent to Award",
+              "Intent to Negotiate",
+              "Public Hearings",
+              "Public Comment",
+              "Meeting",
+              "Notice",
+              "Vendor List",
+              "Sale"
+            ],
+            "description": "Notice type"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "required": [
+          "notice_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_procurement_notices",
+      "description": "Get recent procurement-related notices: solicitations, awards, intent to award, vendor lists. Useful for tracking open contracts and recent awards.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_public_hearings",
+      "description": "Get recent public hearings, public comment periods, and agency meetings from the City Record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_open_solicitations",
+      "description": "Get active solicitations (RFPs, RFQs, IFBs) whose due date and time, in New York, has not yet passed. Sorted by due date ascending — soonest deadlines first. BetaNYC labels notices in betanyc_notes (no closing time, placeholder date, extension, correction, cancellation) and folds older amended notices into the newest; matched cancellation notices go under cancelled, the solicitation stays listed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results (default 25; more than 100 is lowered to 100)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          },
+          "include_superseded": {
+            "type": "boolean",
+            "description": "List every notice, folded ones included, each labeled (default false)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_notices_by_date_range",
+      "description": "Get all City Record notices published within a date range.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date, YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date, YYYY-MM-DD"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Max results (default 50; more than 200 is lowered to 200)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notices to skip, for the next page (default 0)"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "whats_changed",
+      "description": "What has changed in this server, its data and its website, newest first, from the project's WHATS-CHANGED.md: new tools and pages, new data, data fixes, and corrections when BetaNYC published something wrong. Each correction says what to re-check if you used the old numbers. Call this before relying on a figure you got from this server earlier, or when a user asks whether something was fixed. Filter with since (YYYY-MM-DD; also keeps older entries that have an update on or after that date) and tag (Site, Data, MCP or Correction).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Only changes on or after this date, YYYY-MM-DD"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Only changes with this tag: Site, Data, MCP or Correction (any case; answers use these spellings). Correction lists every correction."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Most entries to return (default 10, max 50)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "about_betanyc",
+      "description": "Who built this server and how to reach them: BetaNYC, a project of the Fund for the City of New York. Returns what BetaNYC is, links to its events, newsletter and donation page, where to report a bug in this server or ask for a new feature (this server's GitHub issues), and this server's name and version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "about_data",
+      "description": "Where this server's data comes from and how far to trust it. For each kind of data: who publishes it and a link, whether it is an official record (only data its publisher published and BetaNYC did not modify is; data BetaNYC modified or produced is not), how it was gathered, what BetaNYC did to it (for example cleaned it, matched it to addresses, joined it with other data, or counted it), how current it is on this server, what it covers and what is missing, the terms of use and the credit line to print, where to check a figure at the official record, where to report an error (to BetaNYC when BetaNYC modified or produced the data, to the publisher for the original records, and to this server's issues for a bug), which tools use it, and corrections that touched it. Call it whenever someone asks where an answer comes from, how current or accurate it is, or how to check or cite it. topic narrows it to one kind of data, or to the data behind one tool (give the tool's name). For who built this server, use about_betanyc. Topics on this server: city-record, open-solicitations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "One kind of data (a source id), or a tool name for the data behind that tool. Any case. Default: all."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

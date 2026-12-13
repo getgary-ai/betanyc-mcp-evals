@@ -1,0 +1,242 @@
+{
+  "_about": [
+    "Corrections this eval makes to the expected tool for some of BetaNYC's questions. The questions themselves are never changed, and questions/ keeps BetaNYC's expected tool as published.",
+    "Why corrections are needed at all: BetaNYC's evals score each server's ANSWERS to scripted calls, not an assistant's choice of tool. Their MTA eval says so directly: it 'does not score an AI assistant choosing the tools; that needs a model in the loop and is a separate run.' So a step may call a tool with the answer already filled in (get_section with the section number), because the step is there to check the server's output, not to model what an assistant can know.",
+    "A correction is made only when BetaNYC's expected tool is not the right first choice for an assistant reading the question alone, and only after the corrected call was run against the server at the pinned commit (or, where that needs a key we do not have, the server's own tool description says so). `accept` lists every tool that counts as right; `was` is BetaNYC's expected tool, which always stays accepted; `evidence` is what was checked, and when. `exclude: true` takes a question out of the score entirely, for a question that tests how a server handles a bad call rather than which tool to choose."
+  ],
+  "corrections": [
+    {
+      "server": "charter",
+      "id": "Q01",
+      "q": "Which Charter section sets up the Independent Budget Office?",
+      "was": "get_section",
+      "accept": [
+        "search",
+        "get_section"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '§ 259', but the question asks which section it is: an assistant has to find the number first, which is what search is for. get_section stays accepted for an assistant that already knows the citation.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'Independent Budget Office', corpus: 'charter', limit: 5} returns § 259 first. get_section '§ 259' has the heading 'Independent budget office.'"
+    },
+    {
+      "server": "charter",
+      "id": "Q02",
+      "q": "Where is the City Administrative Procedure Act's rulemaking section in the Charter?",
+      "was": "get_section",
+      "accept": [
+        "search",
+        "get_section"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '1043'; the question asks where the section is, so the number is the answer, not something the assistant is given.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'City Administrative Procedure Act rulemaking', corpus: 'charter', limit: 10} returns § 1043 first."
+    },
+    {
+      "server": "charter",
+      "id": "Q04",
+      "q": "Which Charter section covers civilian complaints against police officers?",
+      "was": "get_section",
+      "accept": [
+        "search",
+        "get_section"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '§ 440'; the question asks which section, so the number has to be found first.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'civilian complaint review board', corpus: 'charter', limit: 5} returns § 440 first."
+    },
+    {
+      "server": "charter",
+      "id": "Q06",
+      "q": "Which Charter section creates the Office of Administrative Trials and Hearings?",
+      "was": "get_section",
+      "accept": [
+        "search",
+        "get_section"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '§ 1048'; the question asks which section, so the number has to be found first.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'Office of Administrative Trials and Hearings', corpus: 'charter', limit: 10} returns § 1048 sixth of nine. That is found, but not first; see nyc-charter-laws-rules for whether a section whose heading matches the query exactly should rank higher."
+    },
+    {
+      "server": "mta",
+      "id": "Q12",
+      "q": "Where does the elevator outage information come from?",
+      "was": "get_accessibility_outages",
+      "accept": [
+        "about_data",
+        "get_accessibility_outages"
+      ],
+      "reason": "The MTA server's own instructions tell an assistant: 'When someone asks where an answer's data comes from ... call about_data.' BetaNYC's step calls get_accessibility_outages because its answer also carries a data_source field, which is what the step checks. Both answer the question; about_data is the one the server tells assistants to use.",
+      "evidence": "2026-12-13, commit 7393dd8: about_data {topic: 'elevator-outages'} answers with the elevator and escalator outage source and names MTA's feed (api.mta.info EAndEFeeds), the same source BetaNYC's step checks for."
+    },
+    {
+      "server": "openleg",
+      "id": "Q11",
+      "q": "Search resolutions honoring firefighters.",
+      "was": "search",
+      "accept": [
+        "search",
+        "search_bills"
+      ],
+      "reason": "BetaNYC's step sends search a type that does not exist ('resolutions'), to check the server says so. For an assistant, search_bills is the direct tool: its description reads 'Search NYS bills and resolutions by keyword'.",
+      "evidence": "2026-12-13, commit 0b9c31e: tool descriptions only. search_bills: 'Search NYS bills and resolutions by keyword'; search: 'Resolutions are under type bills'. Not run live: both need an NYS Open Legislation key."
+    },
+    {
+      "server": "registry",
+      "id": "Q02",
+      "q": "What is the Socrata domain for state health data?",
+      "was": "how_to_query",
+      "accept": [
+        "how_to_query",
+        "find_sources"
+      ],
+      "reason": "find_sources returns each source's portal URL and platform family, which is the Socrata domain the question asks for.",
+      "evidence": "2026-12-13, commit e56e2a3: find_sources {query: 'health', platform_family: 'socrata'} returns the NYS Department of Health source with health.data.ny.gov."
+    },
+    {
+      "server": "registry",
+      "id": "Q10",
+      "q": "Is the City of Albany's open data portal up?",
+      "was": "list_sources_for_place",
+      "accept": [
+        "list_sources_for_place",
+        "check_source"
+      ],
+      "reason": "The question asks whether the portal is up. check_source is the registry's live check of one portal (after finding its source_id).",
+      "evidence": "2026-12-13, commit e56e2a3: check_source {source_id: 'city-of-albany'} answers 'openAlbany (offline)', status 'dead'."
+    },
+    {
+      "server": "registry",
+      "id": "Q12",
+      "q": "What is Nassau County's Socrata domain?",
+      "was": "how_to_query",
+      "accept": [
+        "how_to_query",
+        "find_sources"
+      ],
+      "reason": "Same as Q02: find_sources returns the portal URL and platform family, which is the domain.",
+      "evidence": "2026-12-13, commit e56e2a3: find_sources {query: 'Nassau County', platform_family: 'socrata'} returns Nassau County's Socrata portal (Open Nassau)."
+    },
+    {
+      "server": "registry",
+      "id": "Q14",
+      "q": "What does Monroe County publish?",
+      "was": "find_sources",
+      "accept": [
+        "find_sources",
+        "list_sources_for_place"
+      ],
+      "reason": "The question is about one place, and list_sources_for_place is described as 'Everything the registry knows for one New York place'.",
+      "evidence": "2026-12-13, commit e56e2a3: list_sources_for_place {place: 'Monroe County'} answers 'portal-exists', with Monroe County's own source and those covering it."
+    },
+    {
+      "server": "registry",
+      "id": "Q21",
+      "q": "Who owns this building? (landlord data)",
+      "was": "find_sources",
+      "accept": [
+        "find_sources",
+        "search_datasets"
+      ],
+      "reason": "BetaNYC's step finds the JustFix 'Who Owns What' site as a source. The City's own owner data is a dataset, which search_datasets finds.",
+      "evidence": "2026-12-13, commit e56e2a3: search_datasets {query: 'HPD multiple dwelling registrations owner contacts', place: 'NYC'} lists 'Multiple Dwelling Registrations' and 'Registration Contacts' first."
+    },
+    {
+      "server": "charter",
+      "id": "Q03",
+      "q": "What does the Charter say about the Uniform Land Use Review Procedure?",
+      "was": "get_section",
+      "accept": [
+        "get_section",
+        "search"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '§ 197-c'. The question names the procedure, not the section, so an assistant has to find the section first.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'Uniform Land Use Review Procedure', corpus: 'charter', limit: 10} returns § 197-c first."
+    },
+    {
+      "server": "charter",
+      "id": "Q05",
+      "q": "Which Charter section sets up community boards?",
+      "was": "get_section",
+      "accept": [
+        "get_section",
+        "search"
+      ],
+      "reason": "BetaNYC's step calls get_section with citation '§ 2800'; the question asks which section, so the number has to be found first.",
+      "evidence": "2026-12-13, commit ebd6125: search {query: 'community boards', corpus: 'charter', limit: 10} returns § 2800 first."
+    },
+    {
+      "server": "checkbook",
+      "id": "Q02",
+      "q": "What contracts does Acme Consulting hold with the city?",
+      "was": "search_contracts",
+      "accept": [
+        "search_contracts",
+        "search_spending"
+      ],
+      "reason": "BetaNYC's step calls search_contracts with a vendor name to check that the server refuses it and points elsewhere. The server's own description tells assistants: 'To find contracts by vendor name: search_spending payee_name, then its contract_id.'",
+      "evidence": "2026-12-13, commit 21a7bc5: search_contracts {vendor_name: 'Acme Consulting'} is refused with 'use search_spending with payee_name to find checks paid to a vendor by name, then read the contract ID'."
+    },
+    {
+      "server": "record",
+      "id": "Q12",
+      "q": "Is the Department of Correction's elevator maintenance bid still open, and when is it due now?",
+      "was": "get_open_solicitations",
+      "accept": [
+        "get_open_solicitations",
+        "search_notices"
+      ],
+      "reason": "BetaNYC's step answers from a recording made as if on 2026-05-26 (its asked_at). Asked live, that bid closed months ago and get_open_solicitations no longer lists it; search_notices finds the notice and its due date.",
+      "evidence": "2026-12-13, commit b0468e9: search_notices {query: 'elevator maintenance Correction', limit: 10} returns 'New Elevator Maintenance and Repair Service', PIN 07226B0002."
+    },
+    {
+      "server": "record",
+      "id": "Q13",
+      "q": "On the morning of January 7, 2026, is the FDNY EMS dispatch software solicitation still open?",
+      "was": "get_open_solicitations",
+      "accept": [
+        "get_open_solicitations",
+        "search_notices"
+      ],
+      "reason": "The question asks about the morning of January 7, 2026. get_open_solicitations lists only what is open now; BetaNYC's step answers from a recording frozen at that time. Asked live, search_notices finds the notice and its due date.",
+      "evidence": "2026-12-13, commit b0468e9: search_notices {query: 'FDNY EMS dispatch software', limit: 10} returns the Fire Department's 'Emergency Medical Service (EMS) Computer Aided Dispatch (CAD) Software System Maintenance' solicitation."
+    },
+    {
+      "server": "checkbook",
+      "id": "Q03",
+      "q": "What contracts did the city sign with vendor 'Acme' (using the parameter name a model guesses)?",
+      "was": "search_contracts",
+      "exclude": true,
+      "reason": "The question tests how the server handles a parameter name a model invents ('vendor', which once returned 5,755,099 unrelated rows, BetaNYC issue #19). It says so in its own text. It measures the server's guard, not tool choice.",
+      "evidence": "BetaNYC's question text and note: '#19: an invented vendor key once returned 5,755,099 unrelated rows.'"
+    }
+  ],
+  "kept_after_review": [
+    {
+      "server": "registry",
+      "id": "Q22",
+      "why": "Looked like either tool would do. Checked: search_datasets {query: 'weather station'} returns energy-disclosure and radar datasets, not climate data; find_sources {query: 'climate'} returns the climate sources (CCSR, RCC-ACIS, UAlbany DAES). BetaNYC's tool is the better one, so a model that picks search_datasets has missed."
+    },
+    {
+      "server": "nyc311",
+      "id": "Q08",
+      "why": "The question asks what status the open requests are in. find_requests returns by_status; still_open returns days open and counts by agency, not status. BetaNYC's tool is right."
+    },
+    {
+      "server": "record",
+      "id": "Q01",
+      "why": "get_public_hearings looks natural, but it has no agency filter; get_notices_by_agency is the direct way to find the City Planning Commission's notices. BetaNYC's tool is right."
+    },
+    {
+      "server": "openleg",
+      "id": "Q06",
+      "why": "The question asks for the text of Article 2, which only get_law_section gives. Looking up the law first (get_law_tree, list_laws) is a setup call, which the within-N-turns grade already allows."
+    },
+    {
+      "server": "mta",
+      "id": "Q08, Q09, Q11",
+      "why": "get_accessibility_outages takes a station name or stop_id. Resolving the station first is a setup call, already allowed by the within-N-turns grade."
+    },
+    {
+      "server": "all",
+      "id": "other questions",
+      "why": "Read one by one on 2026-12-13 against each server's tool descriptions: BetaNYC's expected tool is what an assistant reading the question alone should call first, or reach after setup calls. Some of them test a server's guard (openleg Q08 and Q12, checkbook Q09, record Q11, council Q06) but name the tool an assistant should pick anyway, so they stay in the score."
+    }
+  ]
+}

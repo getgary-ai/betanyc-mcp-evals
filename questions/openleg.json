@@ -1,0 +1,114 @@
+{
+  "_source": "https://github.com/BetaNYC/nys-openlegislation-mcp/blob/0b9c31e38a9b9cc4eec1d1fdd423173bd368d552/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "Who sponsored Senate bill S2180 in the 2013 session?",
+      "expected": "get_bill",
+      "expected_all": [
+        "get_bill"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "Where is S2180 (2013) now?",
+      "expected": "get_bill",
+      "expected_all": [
+        "get_bill"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "Is there an Assembly bill identical to S2180 (2013)?",
+      "expected": "get_bill",
+      "expected_all": [
+        "get_bill"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "How did Senator Hannon vote when the Rules committee took up S2180 in 2013?",
+      "expected": "get_bill_votes",
+      "expected_all": [
+        "get_bill_votes"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "Show me the second page of bills from the 2013 session, 50 at a time.",
+      "expected": "list_bills",
+      "expected_all": [
+        "list_bills"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "What is Article 2 of the Education Law, and what link should I cite?",
+      "expected": "get_law_section",
+      "expected_all": [
+        "get_law_section"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "Which bills changed on the morning of February 13, 2019, between 8:00 and 10:55:48?",
+      "expected": "get_bill_updates",
+      "expected_all": [
+        "get_bill_updates"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "Is member 1468 a senator? Look them up in the Senate.",
+      "expected": "get_member",
+      "expected_all": [
+        "get_member"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "Which state senator named Gonzalez served in the 2025 session, and for which district?",
+      "expected": "search_members",
+      "expected_all": [
+        "search_members"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "How many bills in the 2025 session mention lobbying?",
+      "expected": "search_bills",
+      "expected_all": [
+        "search_bills"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "Search resolutions honoring firefighters.",
+      "expected": "search",
+      "expected_all": [
+        "search"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "Without an API key, show the votes on S2180 (2013).",
+      "expected": "get_bill_votes",
+      "expected_all": [
+        "get_bill_votes"
+      ],
+      "expected_known": true
+    }
+  ]
+}

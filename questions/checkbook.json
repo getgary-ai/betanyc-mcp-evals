@@ -1,0 +1,132 @@
+{
+  "_source": "https://github.com/BetaNYC/nyc-checkbook-mcp/blob/21a7bc50173a07f72df383265087796e68114621/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "How many budget lines does the Parks Department have in FY2026, and what is the first one's adopted amount?",
+      "expected": "search_budget",
+      "expected_all": [
+        "search_budget"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "What contracts does Acme Consulting hold with the city?",
+      "expected": "search_contracts",
+      "expected_all": [
+        "search_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "What contracts did the city sign with vendor 'Acme' (using the parameter name a model guesses)?",
+      "expected": "search_contracts",
+      "expected_all": [
+        "search_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "Which registered revenue contracts were active in FY2025?",
+      "expected": "search_contracts",
+      "expected_all": [
+        "search_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "List registered revenue contracts (any year).",
+      "expected": "search_contracts",
+      "expected_all": [
+        "search_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "Show me revenue contract RCT186620208202671.",
+      "expected": "get_contract",
+      "expected_all": [
+        "get_contract"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "What did the NYPD spend in FY2025?",
+      "expected": "get_agency_spending",
+      "expected_all": [
+        "get_agency_spending"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "How much did the city pay in overtime to Parks staff in calendar year 2025?",
+      "expected": "search_payroll",
+      "expected_all": [
+        "search_payroll"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "What are the payroll records for Parks with no year given?",
+      "expected": "search_payroll",
+      "expected_all": [
+        "search_payroll"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "Which NYCHA contracts were in FY2024, with the year on each?",
+      "expected": "search_nycha_contracts",
+      "expected_all": [
+        "search_nycha_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "Which NYCHA contracts does vendor ACME hold, any year?",
+      "expected": "search_nycha_contracts",
+      "expected_all": [
+        "search_nycha_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "Which NYCEDC contracts are there, all years, with their APT PIN?",
+      "expected": "search_nycedc_contracts",
+      "expected_all": [
+        "search_nycedc_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q13",
+      "q": "Who are the subcontractors on DOT's FY2025 registered contracts?",
+      "expected": "search_contracts",
+      "expected_all": [
+        "search_contracts"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q14",
+      "q": "How much did the city pay ASSOCIATION OF COMMUNITY EMPLOYMENT PROGRAMS FOR THE HOMELESS in FY2026?",
+      "expected": "search_spending",
+      "expected_all": [
+        "search_spending"
+      ],
+      "expected_known": true
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "_source": "https://github.com/BetaNYC/nyc-311-mcp/blob/8253dddde36955ca5c9454b27c91e468672ee8ab/eval/questions.json",
+  "_note": "Questions and expected tools are BetaNYC's own, copied unchanged (MIT). Only the fields this eval needs are kept.",
+  "questions": [
+    {
+      "id": "Q01",
+      "q": "What do people in Queens Joint Interest Area 484 (which includes Jacob Riis Park) report to 311 most, since 2021?",
+      "expected": "top_problems",
+      "expected_all": [
+        "top_problems"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q02",
+      "q": "Which agency gets the most 311 requests in district 484, and how many of them are not closed?",
+      "expected": "agency_response",
+      "expected_all": [
+        "agency_response"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q03",
+      "q": "How many 311 requests in district 484 are still not closed, and which agency has the most?",
+      "expected": "still_open",
+      "expected_all": [
+        "still_open"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q04",
+      "q": "Give me community board 1 in Manhattan's monthly list of 311 requests for November 2026.",
+      "expected": "cb_monthly_list",
+      "expected_all": [
+        "cb_monthly_list"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q05",
+      "q": "What has been reported to 311 at Jacob Riis Park in Queens?",
+      "expected": "address_history",
+      "expected_all": [
+        "address_history"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q06",
+      "q": "How many 311 requests has district 484 had so far in fiscal year 2027?",
+      "expected": "district_summary",
+      "expected_all": [
+        "district_summary"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q07",
+      "q": "Give me the Local Law 47 service request report for Council District 1 for January 2020.",
+      "expected": "ll47_service_request_report",
+      "expected_all": [
+        "ll47_service_request_report"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q08",
+      "q": "How many 311 requests in Council District 1 are not closed yet, and what status are they in?",
+      "expected": "find_requests",
+      "expected_all": [
+        "find_requests"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q09",
+      "q": "My neighbor plays loud music every night. How do I report it to 311?",
+      "expected": "how_to_report",
+      "expected_all": [
+        "how_to_report"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q10",
+      "q": "There's a big pothole on my street. Who do I tell?",
+      "expected": "how_to_report",
+      "expected_all": [
+        "how_to_report"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q11",
+      "q": "I smell gas in my building. Should I report it to 311?",
+      "expected": "how_to_report",
+      "expected_all": [
+        "how_to_report"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q12",
+      "q": "What happened with 311 request 311-17323508?",
+      "expected": "get_service_request",
+      "expected_all": [
+        "get_service_request"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q13",
+      "q": "Look up 311-17323508, 311-17323514 and 311-70999528 together.",
+      "expected": "get_service_request_list",
+      "expected_all": [
+        "get_service_request_list"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q14",
+      "q": "Is alternate side parking in effect on Monday, November 9, 2026? Is trash pickup on schedule?",
+      "expected": "get_calendar",
+      "expected_all": [
+        "get_calendar"
+      ],
+      "expected_known": true
+    },
+    {
+      "id": "Q15",
+      "q": "Is Code Blue in effect right now?",
+      "expected": "get_status",
+      "expected_all": [
+        "get_status"
+      ],
+      "expected_known": true
+    }
+  ]
+}

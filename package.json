@@ -1,0 +1,20 @@
+{
+  "name": "betanyc-mcp-evals",
+  "version": "0.1.0",
+  "description": "Tool-choice evals for BetaNYC's MCP servers: does an AI assistant pick the right tool for a New Yorker's question?",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "eval": "node scripts/run.mjs",
+    "report": "node scripts/report.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0"
+  }
+}
