@@ -2,22 +2,22 @@
 
 [Overview](README.md) · [Research report](output/pdf/tool-choice-study.pdf) · [Label review](#corrections)
 
-A match requires an accepted tool name on the expected server. One reply can list several calls. The first reply column counts a match anywhere in that reply. The final column of scores includes later turns. We don’t grade arguments or answers.
+A match means the assistant called an accepted tool on the question’s own server. Tool names carry a server prefix, such as `charter__search`. A call to another server, or a name without its prefix, is a miss. One reply can request several tools: **first call** checks only the first one, **first reply** checks all of them, and the last column adds the replies after the runner returned tool results. We don’t grade arguments or answers.
 
-Each row links to the calls behind the score. One-server runs show only the relevant server. All-server runs show the full catalog. The instructions column records whether the prompt included server instructions. Errors are excluded from denominators.
+In one-server runs the assistant saw only the question’s own server. In all-server runs it saw all eight servers, 134 tools. Each run number links to the calls behind its score. Questions whose request failed are left out of the denominators.
 
-| Run | Model | Servers | Instructions | First call | First reply | By limit | Errors |
-|---|---|---|---|---:|---:|---:|---:|
-| [1](#run-1) | `claude-sonnet-5-5` | One | Yes | 88/121 (72.7%) | 110/121 (90.9%) | 115/121 (95.0%) in 3 turns | 0 |
-| [2](#run-2) | `gary2.1-oak` | One | Yes | 106/121 (87.6%) | 108/121 (89.3%) | 120/121 (99.2%) in 3 turns | 0 |
-| [3](#run-3) | `claude-sonnet-5-5` | All | Yes | 93/121 (76.9%) | 107/121 (88.4%) | 114/121 (94.2%) in 3 turns | 0 |
-| [4](#run-4) | `gary2.1-oak` | All | Yes | 103/121 (85.1%) | 106/121 (87.6%) | 116/121 (95.9%) in 3 turns | 0 |
+| Run | Model | Servers | First call | First reply | Within turn limit | Failed requests |
+|---|---|---|---:|---:|---:|---:|
+| [1](#run-1) | `claude-sonnet-5-5` | One | 88/121 (72.7%) | 110/121 (90.9%) | 115/121 (95.0%) in 3 turns | 0 |
+| [2](#run-2) | `gary2.1-oak` | One | 106/121 (87.6%) | 108/121 (89.3%) | 120/121 (99.2%) in 3 turns | 0 |
+| [3](#run-3) | `claude-sonnet-5-5` | All | 93/121 (76.9%) | 107/121 (88.4%) | 114/121 (94.2%) in 3 turns | 0 |
+| [4](#run-4) | `gary2.1-oak` | All | 103/121 (85.1%) | 106/121 (87.6%) | 116/121 (95.9%) in 3 turns | 0 |
 
-**Run 4 retry.** We retried 13 failed requests on 2026-12-13. The table counts each question once, using the latest result.
+**Run 4 retry.** 13 questions failed with network errors before the model answered. We reran just those questions on 2026-12-13, with the same settings, and the table uses the rerun.
 
 ## Scores by server
 
-Read paired cells as **first call → within the turn limit**. Each question has equal weight in the overall scores.
+Each cell gives the first-call score, then the score within the turn limit. Every question has equal weight in the totals.
 
 | Server | Run 1 | Run 2 | Run 3 | Run 4 |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ These tables show every first-call miss and request error. A plus sign joins cal
 
 **claude-sonnet-5-5** · All servers · 3 turns · anthropic · [2026-12-13 log](runs/2026-12-13T16-50-43__claude-sonnet-5-5__all.jsonl)
 
-Calls crossed to another server on **10** questions. A different tool name still counts as a wrong tool, even on another server.
+On **10** questions the assistant called at least one tool on another server. Those calls never count as a match, even when the other server has a tool with the same name.
 
 | Question | Accepted | Called | Outcome |
 |---|---|---|---|
@@ -137,7 +137,7 @@ Calls crossed to another server on **10** questions. A different tool name still
 
 **gary2.1-oak** · All servers · 3 turns · openai · [2026-12-13 log](runs/2026-12-13T17-05-36__gary2.1-oak__all.jsonl)
 
-Calls crossed to another server on **8** questions. A different tool name still counts as a wrong tool, even on another server.
+On **8** questions the assistant called at least one tool on another server. Those calls never count as a match, even when the other server has a tool with the same name.
 
 | Question | Accepted | Called | Outcome |
 |---|---|---|---|
@@ -162,24 +162,24 @@ Calls crossed to another server on **8** questions. A different tool name still 
 
 ## Corrections
 
-BetaNYC tests scripted calls. An assistant may need to search for information the script already supplies. We accept an additional tool on 16 questions and exclude 1. [Review the evidence](corrections.json).
+BetaNYC’s own tests run a fixed script of tool calls against each server, and we use the first tool in each script as the expected answer. Sometimes the script passes a value, such as a Charter section number, that an assistant starting from the question alone would first have to look up. We accept an additional tool on 16 questions and exclude 1. [Review the evidence](corrections.json).
 
-| Question | BetaNYC's expected tool | Also accepted | Why |
+| Question | Tool in BetaNYC’s script | Also accepted | Why |
 |---|---|---|---|
-| charter Q01: Which Charter section sets up the Independent Budget Office? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 259', but the question asks which section it is: an assistant has to find the number first, which is what search is for. get_section stays accepted for an assistant that already knows the citation. |
-| charter Q02: Where is the City Administrative Procedure Act's rulemaking section in the Charter? | `get_section` | `search` | BetaNYC's step calls get_section with citation '1043'; the question asks where the section is, so the number is the answer, not something the assistant is given. |
-| charter Q04: Which Charter section covers civilian complaints against police officers? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 440'; the question asks which section, so the number has to be found first. |
-| charter Q06: Which Charter section creates the Office of Administrative Trials and Hearings? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 1048'; the question asks which section, so the number has to be found first. |
-| mta Q12: Where does the elevator outage information come from? | `get_accessibility_outages` | `about_data` | The MTA server's own instructions tell an assistant: 'When someone asks where an answer's data comes from ... call about_data.' BetaNYC's step calls get_accessibility_outages because its answer also carries a data_source field, which is what the step checks. Both answer the question; about_data is the one the server tells assistants to use. |
 | openleg Q11: Search resolutions honoring firefighters. | `search` | `search_bills` | BetaNYC's step sends search a type that does not exist ('resolutions'), to check the server says so. For an assistant, search_bills is the direct tool: its description reads 'Search NYS bills and resolutions by keyword'. |
 | registry Q02: What is the Socrata domain for state health data? | `how_to_query` | `find_sources` | find_sources returns each source's portal URL and platform family, which is the Socrata domain the question asks for. |
 | registry Q10: Is the City of Albany's open data portal up? | `list_sources_for_place` | `check_source` | The question asks whether the portal is up. check_source is the registry's live check of one portal (after finding its source_id). |
 | registry Q12: What is Nassau County's Socrata domain? | `how_to_query` | `find_sources` | Same as Q02: find_sources returns the portal URL and platform family, which is the domain. |
 | registry Q14: What does Monroe County publish? | `find_sources` | `list_sources_for_place` | The question is about one place, and list_sources_for_place is described as 'Everything the registry knows for one New York place'. |
 | registry Q21: Who owns this building? (landlord data) | `find_sources` | `search_datasets` | BetaNYC's step finds the JustFix 'Who Owns What' site as a source. The City's own owner data is a dataset, which search_datasets finds. |
+| charter Q01: Which Charter section sets up the Independent Budget Office? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 259', but the question asks which section it is: an assistant has to find the number first, which is what search is for. get_section stays accepted for an assistant that already knows the citation. |
+| charter Q02: Where is the City Administrative Procedure Act's rulemaking section in the Charter? | `get_section` | `search` | BetaNYC's step calls get_section with citation '1043'; the question asks where the section is, so the number is the answer, not something the assistant is given. |
 | charter Q03: What does the Charter say about the Uniform Land Use Review Procedure? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 197-c'. The question names the procedure, not the section, so an assistant has to find the section first. |
+| charter Q04: Which Charter section covers civilian complaints against police officers? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 440'; the question asks which section, so the number has to be found first. |
 | charter Q05: Which Charter section sets up community boards? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 2800'; the question asks which section, so the number has to be found first. |
+| charter Q06: Which Charter section creates the Office of Administrative Trials and Hearings? | `get_section` | `search` | BetaNYC's step calls get_section with citation '§ 1048'; the question asks which section, so the number has to be found first. |
 | checkbook Q02: What contracts does Acme Consulting hold with the city? | `search_contracts` | `search_spending` | BetaNYC's step calls search_contracts with a vendor name to check that the server refuses it and points elsewhere. The server's own description tells assistants: 'To find contracts by vendor name: search_spending payee_name, then its contract_id.' |
+| mta Q12: Where does the elevator outage information come from? | `get_accessibility_outages` | `about_data` | The MTA server's own instructions tell an assistant: 'When someone asks where an answer's data comes from ... call about_data.' BetaNYC's step calls get_accessibility_outages because its answer also carries a data_source field, which is what the step checks. Both answer the question; about_data is the one the server tells assistants to use. |
 | record Q12: Is the Department of Correction's elevator maintenance bid still open, and when is it due now? | `get_open_solicitations` | `search_notices` | BetaNYC's step answers from a recording made as if on 2026-05-26 (its asked_at). Asked live, that bid closed months ago and get_open_solicitations no longer lists it; search_notices finds the notice and its due date. |
 | record Q13: On the morning of January 7, 2026, is the FDNY EMS dispatch software solicitation still open? | `get_open_solicitations` | `search_notices` | The question asks about the morning of January 7, 2026. get_open_solicitations lists only what is open now; BetaNYC's step answers from a recording frozen at that time. Asked live, search_notices finds the notice and its due date. |
 

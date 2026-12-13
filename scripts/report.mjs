@@ -50,27 +50,29 @@ function markdown() {
     "",
     "[Overview](README.md) · [Research report](output/pdf/tool-choice-study.pdf) · [Label review](#corrections)",
     "",
-    "A match requires an accepted tool name on the expected server. One reply can list several calls. The first reply column counts a match anywhere in that reply. The final column of scores includes later turns. We don’t grade arguments or answers.",
+    "A match means the assistant called an accepted tool on the question’s own server. Tool names carry a server prefix, such as `charter__search`. A call to another server, or a name without its prefix, is a miss. One reply can request several tools: **first call** checks only the first one, **first reply** checks all of them, and the last column adds the replies after the runner returned tool results. We don’t grade arguments or answers.",
     "",
-    "Each row links to the calls behind the score. One-server runs show only the relevant server. All-server runs show the full catalog. The instructions column records whether the prompt included server instructions. Errors are excluded from denominators.",
+    "In one-server runs the assistant saw only the question’s own server. In all-server runs it saw all eight servers, 134 tools. Each run number links to the calls behind its score. Questions whose request failed are left out of the denominators.",
     "",
-    "| Run | Model | Servers | Instructions | First call | First reply | By limit | Errors |",
-    "|---|---|---|---|---:|---:|---:|---:|",
   ];
+  const legacy = runs.some((r) => !r.meta.instructions);
+  out.push(`| Run | Model | Servers |${legacy ? " Server instructions |" : ""} First call | First reply | Within turn limit | Failed requests |`,
+    `|---|---|---|${legacy ? "---|" : ""}---:|---:|---:|---:|`);
   for (const [i, r] of runs.entries()) {
     const replies = r.meta.turns > 1 || r.meta.instructions;
     const within = r.meta.turns > 1 ? `${score(r.rows)} in ${r.meta.turns} turns` : "—";
-    out.push(`| [${i+1}](#run-${i+1}) | \`${esc(r.meta.label)}\` | ${mode(r)} | ${r.meta.instructions ? "Yes" : "No"} | ${score(r.rows, 0)} | ${replies ? score(r.rows, 1) : "—"} | ${within} | ${r.rows.filter((x) => x.result === "error").length} |`);
+    out.push(`| [${i+1}](#run-${i+1}) | \`${esc(r.meta.label)}\` | ${mode(r)} |${legacy ? ` ${r.meta.instructions ? "Yes" : "No"} |` : ""} ${score(r.rows, 0)} | ${replies ? score(r.rows, 1) : "—"} | ${within} | ${r.rows.filter((x) => x.result === "error").length} |`);
   }
+  if (legacy) out.push("", "Runs without server instructions were made before a bug fix: the runner left each server’s own instructions out of the prompt. They are kept for the record and are not part of the published study.");
   for (const [i, r] of runs.entries()) {
     for (const retry of r.meta.retried ?? []) {
-      out.push("", `**Run ${i+1} retry.** We retried ${retry.questions} failed requests on ${retry.date}. The table counts each question once, using the latest result.`);
+      out.push("", `**Run ${i+1} retry.** ${retry.questions} questions failed with network errors before the model answered. We reran just those questions on ${retry.date}, with the same settings, and the table uses the rerun.`);
     }
     const errors = r.rows.filter((x) => x.result === "error");
     if (errors.length) out.push("", `**Run ${i+1} coverage.** ${errors.length} requests failed across ${[...new Set(errors.map(x => x.server))].join(", ")}. These questions have no score. Compare runs on shared questions only.`);
   }
   out.push("", "## Scores by server", "",
-    "Read paired cells as **first call → within the turn limit**. Each question has equal weight in the overall scores.",
+    "Each cell gives the first-call score, then the score within the turn limit. Every question has equal weight in the totals.",
     "", `| Server | ${runs.map((_, i) => `Run ${i+1}`).join(" | ")} |`,
     `|---|${runs.map(() => "---").join("|")}|`);
   for (const s of servers) {
@@ -88,7 +90,7 @@ function markdown() {
     out.push(`### Run ${i+1}`, "", `**${esc(r.meta.label)}** · ${mode(r)} server${r.meta.mode === "all" ? "s" : ""} · ${r.meta.turns} turn${r.meta.turns === 1 ? "" : "s"} · ${r.meta.backend} · [${r.meta.date} log](runs/${r.file})`, "");
     if (r.meta.mode === "all") {
       const other = r.rows.filter((x) => x.path.some((p) => p.tool && p.tool.split(SEP)[0] !== x.server));
-      out.push(`Calls crossed to another server on **${other.length}** questions. A different tool name still counts as a wrong tool, even on another server.`, "");
+      out.push(`On **${other.length}** questions the assistant called at least one tool on another server. Those calls never count as a match, even when the other server has a tool with the same name.`, "");
     }
     const shown = r.rows.filter((x) => x.result !== "right");
     if (!shown.length) {
@@ -108,9 +110,11 @@ function markdown() {
     out.push("");
   }
   out.push("## Corrections", "",
-    `BetaNYC tests scripted calls. An assistant may need to search for information the script already supplies. We accept an additional tool on ${changes.filter((c) => c.accept).length} questions and exclude ${excluded.length}. [Review the evidence](corrections.json).`,
-    "", "| Question | BetaNYC's expected tool | Also accepted | Why |", "|---|---|---|---|");
-  for (const c of changes.filter((c) => c.accept)) {
+    `BetaNYC’s own tests run a fixed script of tool calls against each server, and we use the first tool in each script as the expected answer. Sometimes the script passes a value, such as a Charter section number, that an assistant starting from the question alone would first have to look up. We accept an additional tool on ${changes.filter((c) => c.accept).length} questions and exclude ${excluded.length}. [Review the evidence](corrections.json).`,
+    "", "| Question | Tool in BetaNYC’s script | Also accepted | Why |", "|---|---|---|---|");
+  const order = new Map(servers.map((s, i) => [s.id, i]));
+  const sorted = changes.filter((c) => c.accept).sort((a, b) => order.get(a.server) - order.get(b.server) || a.id.localeCompare(b.id));
+  for (const c of sorted) {
     out.push(`| ${c.server} ${c.id}: ${esc(c.q)} | \`${c.was}\` | ${c.accept.filter((t) => t !== c.was).map((t) => `\`${t}\``).join(", ")} | ${esc(c.reason)} |`);
   }
   out.push("");

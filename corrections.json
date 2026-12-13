@@ -1,7 +1,7 @@
 {
   "_about": [
     "Corrections this eval makes to the expected tool for some of BetaNYC's questions. The questions themselves are never changed, and questions/ keeps BetaNYC's expected tool as published.",
-    "Why corrections are needed at all: BetaNYC's evals score each server's ANSWERS to scripted calls, not an assistant's choice of tool. Their MTA eval says so directly: it 'does not score an AI assistant choosing the tools; that needs a model in the loop and is a separate run.' So a step may call a tool with the answer already filled in (get_section with the section number), because the step is there to check the server's output, not to model what an assistant can know.",
+    "BetaNYC’s evals check what each server returns for scripted calls. They don’t score an assistant’s choice of tool, and the MTA eval says so: it 'does not score an AI assistant choosing the tools; that needs a model in the loop and is a separate run.' A step may therefore call a tool with the answer already filled in, such as get_section with the section number, because the step is checking the server’s output.",
     "A correction is made only when BetaNYC's expected tool is not the right first choice for an assistant reading the question alone, and only after the corrected call was run against the server at the pinned commit (or, where that needs a key we do not have, the server's own tool description says so). `accept` lists every tool that counts as right; `was` is BetaNYC's expected tool, which always stays accepted; `evidence` is what was checked, and when. `exclude: true` takes a question out of the score entirely, for a question that tests how a server handles a bad call rather than which tool to choose."
   ],
   "corrections": [
