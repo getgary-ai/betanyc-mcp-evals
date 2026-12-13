@@ -15,6 +15,62 @@ In one-server runs the assistant saw only the question’s own server. In all-se
 
 **Run 4 retry.** 13 questions failed with network errors before the model answered. We reran just those questions on 2026-12-13, with the same settings, and the table uses the rerun.
 
+## Answer checks
+
+A match only says the assistant picked an accepted tool. For each matched question, [scripts/check-results.mjs](scripts/check-results.mjs) runs the matching call through BetaNYC’s own offline eval runner for that server, with the assistant’s arguments in place of BetaNYC’s, and applies BetaNYC’s answer check. Paging arguments such as `limit` take BetaNYC’s values first, since they change how many rows come back, not which. A question is judged only when BetaNYC’s own scripted call passes in the same runner.
+
+| Run | Model | Servers | Matched | Right answer | Wrong answer | Not checked |
+|---|---|---|---:|---:|---:|---:|
+| [1](#run-1) | `claude-sonnet-5-5` | One | 115 | 82 | 0 | 33 |
+| [2](#run-2) | `gary2.1-oak` | One | 120 | 83 | 6 | 31 |
+| [3](#run-3) | `claude-sonnet-5-5` | All | 114 | 81 | 3 | 30 |
+| [4](#run-4) | `gary2.1-oak` | All | 116 | 78 | 5 | 33 |
+
+### Wrong answers
+
+| Run | Question | Call | What BetaNYC’s check found |
+|---|---|---|---|
+| 2 | registry Q04 · What joins to 311 by BBL? | `registry__find_joinable` `{"dataset":"311","column":"BBL"}` | find_joinable error: Error: no dataset '311' in the index. Use search_datasets to find its dataset_id. |
+| 2 | registry Q09 · Where is New York State's GIS data? | `registry__find_sources` `{"query":"GIS","tier":2}` | find_sources: top 3: nys-office-of-information-technology-services-gis-program-of--gisservices-its-ny-gov [nys-office-of-information-technology-services-gis-program-of--gisservices-its-ny-gov] / nys-department-of-transpo |
+| 2 | registry Q10 · Is the City of Albany's open data portal up? | `registry__list_sources_for_place` `{"place":"Albany","include_statewide":false}` | list_sources_for_place: answer = "portal-exists" (want "portal-dead") |
+| 2 | registry Q22 · Statewide climate and weather station data | `registry__find_sources` `{"query":"climate weather stations","tier":2}` | find_sources: top 3: nys-department-of-transportation--gis-dot-ny-gov [nys-department-of-transportation--gis-dot-ny-gov] |
+| 2 | registry Q26 · NYC 311 data as CSV | `registry__search_datasets` `{"query":"311","place":"NYC","format":"csv","limit":15}` | search_datasets: top 3: Bronx 311 HPD Heat and Hot Water Complaints [lehman-college-cuny] / Bronx 311 Dirty Sidewalk [lehman-college-cuny] / Bronx 311 HPD General Construction Complaints [lehman-college-cuny] |
+| 2 | registry Q27 · How do I get NYC 311 service-request status? | `registry__how_to_query` `{"source_id":"new-york-city"}` | how_to_query: use.mcp = "socrata" (want "nyc-311-mcp") |
+| 3 | registry Q08 · Where is New York City's open data portal? | `registry__find_sources` `{"query":"NYC Open Data","place":"NYC","limit":5}` | find_sources: top 3: nyc-department-of-city-planning--nyc-gov [nyc-department-of-city-planning--nyc-gov] / nyc-crash-mapper [nyc-crash-mapper] / nyc-department-of-finance [nyc-department-of-finance] |
+| 3 | registry Q10 · Is the City of Albany's open data portal up? | `registry__list_sources_for_place` `{"place":"Albany","include_statewide":false}` | list_sources_for_place: answer = "portal-exists" (want "portal-dead") |
+| 3 | charter Q08 · Where is NYC's Open Data Law in the Administrative Code? | `charter__search` `{"query":"open data law","corpus":"admin_code","limit":10}` | search: no § 23-50… in top 5: L.L. 2016/008 |
+| 4 | registry Q04 · What joins to 311 by BBL? | `registry__find_joinable` `{"dataset":"311","column":"BBL"}` | find_joinable error: Error: no dataset '311' in the index. Use search_datasets to find its dataset_id. |
+| 4 | registry Q09 · Where is New York State's GIS data? | `registry__find_sources` `{"query":"GIS","tier":2,"limit":20}` | find_sources: top 3: nys-office-of-information-technology-services-gis-program-of--gisservices-its-ny-gov [nys-office-of-information-technology-services-gis-program-of--gisservices-its-ny-gov] / nys-department-of-transpo |
+| 4 | registry Q10 · Is the City of Albany's open data portal up? | `registry__list_sources_for_place` `{"place":"Albany"}` | list_sources_for_place: answer = "portal-exists" (want "portal-dead") |
+| 4 | charter Q10 · How long can a sidewalk shed stay up? | `charter__search` `{"query":"sidewalk shed","corpus":"rules","limit":15}` | search: § 28-220.1 not in top 10: 1 RCNY § 102-07, 1 RCNY § 27-03, 1 RCNY § 3301-01, 1 RCNY § 3310-01, 1 RCNY § 3319-01, 1 RCNY § 101-03, 1 RCNY § 102-01, 1 RCNY § 102-04, 1 RCNY § 103-04, 1 RCNY § 5000-01 |
+| 4 | mta Q11 · Are the elevators at Union St (R) out? | `mta__get_accessibility_outages` `{"stop_id":"R20","limit":50}` | get_accessibility_outages: outage_count is 2, expected 0; get_accessibility_outages: other_station_outages.0.station is undefined, expected "14 St-Union Sq" |
+
+### Why some matched questions are not checked
+
+Counts are across all runs in the table above.
+
+| Reason | Questions |
+|---|---:|
+| The matching tool was one we accepted in the label review, and BetaNYC’s script has no check for it | 51 |
+| BetaNYC’s own scripted call does not pass offline (the Council questions that need its full legislation index, and a few others) | 38 |
+| The check does not measure the answer for this question or argument (see the review below) | 27 |
+| BetaNYC’s recorded data has no answer for the assistant’s arguments | 11 |
+
+### Checks we set aside
+
+| Question | When | Why |
+|---|---|---|
+| checkbook Q04 | always | The check tests how the server refuses fiscal_year on revenue contracts (no request sent, an error naming the API limitation). An assistant that filters by date range, as that error advises, never triggers it. |
+| checkbook Q09 | always | The check tests how the server refuses a payroll search with no year. An assistant that supplies a year never triggers it. |
+| openleg Q11 | always | The check tests the server's error for type 'resolutions', a route that does not exist. The script's own answer says resolutions are searched with type 'bills'. |
+| mta Q03 | always | The check needs the date 2026-09-19, but the question says only 'that weekend', with no earlier message giving a date. |
+| nyc311 Q02 | always | The check's counts depend on from_date 2020-01-01, which the question does not mention. |
+| record Q05 | the call sends `notice_type` | The check counts awards among the first 50 notices of the day. Filtering by notice type returns the awards themselves, so the count differs without being wrong. |
+| registry Q25 | the call sends `status` | The check confirms a dead source is hidden by default. Asking with status 'any' returns it on purpose, to read its status. |
+| registry Q03 | the call sends `group_by` | group_by returns results grouped by portal, a shape the top-3 check does not read. |
+| registry Q06 | the call sends `group_by` | group_by returns results grouped by portal, a shape the top-3 check does not read. |
+| charter Q10 | drops `first_line` | The first_line part checks the server's 'No section matched' message for the question's literal wording. The citation_in_top part, § 28-220.1 in the top 10, is the answer check and stays. |
+
 ## Scores by server
 
 Each cell gives the first-call score, then the score within the turn limit. Every question has equal weight in the totals.

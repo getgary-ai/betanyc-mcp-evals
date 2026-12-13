@@ -1,0 +1,41 @@
+@page {
+  size: Letter;
+  margin: 0.85in 0.95in 0.95in 0.95in;
+  @bottom-left { content: "{{FOOTER}}"; font: 8pt 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #777; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #777; }
+}
+html { font: 10.6pt/1.5 Charter, Georgia, 'Times New Roman', serif; color: #1c1c1c; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+h1, h2, h3, table, figcaption, .ft, .box, .sub, .meta { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+h1 { font-size: 24pt; line-height: 1.12; font-weight: 700; margin: 0 0 5pt; letter-spacing: -0.2pt; }
+.sub { font-size: 12.5pt; color: #333; margin: 0 0 4pt; }
+.meta { font-size: 9pt; color: #666; margin: 0 0 16pt; padding-bottom: 10pt; border-bottom: 1.2pt solid #1c1c1c; }
+h2 { font-size: 15pt; font-weight: 700; margin: 24pt 0 7pt; break-after: avoid; }
+h2.first { margin-top: 0; }
+h2.page { break-before: page; margin-top: 0; }
+h3 { font-size: 10.8pt; font-weight: 700; margin: 13pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 7pt; orphans: 3; widows: 3; }
+figure { margin: 12pt 0 13pt; break-inside: avoid; }
+.ft { font-size: 9.4pt; font-weight: 700; margin-bottom: 7pt; }
+figcaption { font-size: 8.9pt; line-height: 1.4; color: #444; margin-top: 5pt; }
+table { border-collapse: collapse; width: 100%; font-size: 8.9pt; line-height: 1.36; margin: 8pt 0 12pt; break-inside: avoid; }
+th { text-align: left; font-weight: 700; border-bottom: 1pt solid #1c1c1c; padding: 4pt 8pt 4pt 0; vertical-align: bottom; }
+td { border-bottom: 0.5pt solid #cfcfcf; padding: 4pt 8pt 4pt 0; vertical-align: top; }
+th:last-child, td:last-child { padding-right: 0; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th.n { white-space: normal; }
+td b { white-space: nowrap; }
+.q { color: #666; font-weight: 400; }
+tr.gap td { border-top: 1pt solid #9a9a9a; }
+p.tn { font: 8.9pt/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #444; margin: -6pt 0 12pt; }
+.box { background: #f2f3f5; border-left: 3pt solid #8a8f98; padding: 8pt 11pt; margin: 9pt 0 12pt; font-size: 9.3pt; line-height: 1.46; break-inside: avoid; }
+.box p { margin: 0 0 5pt; }
+.box p:last-child { margin: 0; }
+.box ol { margin: 4pt 0 5pt; padding-left: 16pt; }
+ul { margin: 0 0 7pt; padding-left: 15pt; }
+li { margin-bottom: 4pt; }
+code { font: 8.6pt Menlo, monospace; }
+a { color: inherit; text-decoration: underline; text-decoration-thickness: 0.5pt; text-underline-offset: 1.5pt; }
+table.wrong td:nth-child(1) { width: 38%; }
+table.wrong td:nth-child(2) { width: 15%; white-space: nowrap; }
+p.tn.after { margin-top: 10pt; }

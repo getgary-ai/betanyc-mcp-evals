@@ -238,5 +238,76 @@
       "id": "other questions",
       "why": "Read one by one on 2026-12-13 against each server's tool descriptions: BetaNYC's expected tool is what an assistant reading the question alone should call first, or reach after setup calls. Some of them test a server's guard (openleg Q08 and Q12, checkbook Q09, record Q11, council Q06) but name the tool an assistant should pick anyway, so they stay in the score."
     }
-  ]
+  ],
+  "result_checks": {
+    "_about": "Questions where BetaNYC's answer check does not measure whether the assistant's call got the right answer. scripts/check-results.mjs marks these 'not checked' (with when_arg: only when the assistant sent that argument) or, with drop_check, leaves out the part of the check that tests a server message rather than the answer.",
+    "rules": [
+      {
+        "server": "checkbook",
+        "id": "Q04",
+        "not_applicable": true,
+        "reason": "The check tests how the server refuses fiscal_year on revenue contracts (no request sent, an error naming the API limitation). An assistant that filters by date range, as that error advises, never triggers it."
+      },
+      {
+        "server": "checkbook",
+        "id": "Q09",
+        "not_applicable": true,
+        "reason": "The check tests how the server refuses a payroll search with no year. An assistant that supplies a year never triggers it."
+      },
+      {
+        "server": "openleg",
+        "id": "Q11",
+        "not_applicable": true,
+        "reason": "The check tests the server's error for type 'resolutions', a route that does not exist. The script's own answer says resolutions are searched with type 'bills'."
+      },
+      {
+        "server": "mta",
+        "id": "Q03",
+        "not_applicable": true,
+        "reason": "The check needs the date 2026-09-19, but the question says only 'that weekend', with no earlier message giving a date."
+      },
+      {
+        "server": "nyc311",
+        "id": "Q02",
+        "not_applicable": true,
+        "reason": "The check's counts depend on from_date 2020-01-01, which the question does not mention."
+      },
+      {
+        "server": "record",
+        "id": "Q05",
+        "not_applicable": true,
+        "when_arg": "notice_type",
+        "reason": "The check counts awards among the first 50 notices of the day. Filtering by notice type returns the awards themselves, so the count differs without being wrong."
+      },
+      {
+        "server": "registry",
+        "id": "Q25",
+        "not_applicable": true,
+        "when_arg": "status",
+        "reason": "The check confirms a dead source is hidden by default. Asking with status 'any' returns it on purpose, to read its status."
+      },
+      {
+        "server": "registry",
+        "id": "Q03",
+        "not_applicable": true,
+        "when_arg": "group_by",
+        "reason": "group_by returns results grouped by portal, a shape the top-3 check does not read."
+      },
+      {
+        "server": "registry",
+        "id": "Q06",
+        "not_applicable": true,
+        "when_arg": "group_by",
+        "reason": "group_by returns results grouped by portal, a shape the top-3 check does not read."
+      },
+      {
+        "server": "charter",
+        "id": "Q10",
+        "drop_check": [
+          "first_line"
+        ],
+        "reason": "The first_line part checks the server's 'No section matched' message for the question's literal wording. The citation_in_top part, § 28-220.1 in the top 10, is the answer check and stays."
+      }
+    ]
+  }
 }

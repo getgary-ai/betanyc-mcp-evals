@@ -11,6 +11,7 @@
   "scripts": {
     "fetch": "node scripts/fetch.mjs",
     "eval": "node scripts/run.mjs",
+    "check-results": "node scripts/check-results.mjs",
     "report": "node scripts/report.mjs",
     "test": "node --test test/"
   },

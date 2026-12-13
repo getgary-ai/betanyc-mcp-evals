@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regrade recorded paths with the current labels. The publication uses an explicit
 // run list so a new local eval cannot silently change a dated figure.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT, listRuns, loadSnapshots, loadCorrections } from "../src/config.mjs";
@@ -14,6 +14,9 @@ const questions = new Map(servers.flatMap((s) => s.questions.map((q) => [`${s.id
 // Keep README links to run numbers stable when reporting additional local runs.
 const published = JSON.parse(readFileSync(join(ROOT, "scripts/publication.json"), "utf8"));
 const files = values.published ? published : [...new Set([...published, ...listRuns()])];
+// Result checks (scripts/check-results.mjs): did the matching call get BetaNYC's expected answer?
+const checksPath = join(ROOT, "result-checks.json");
+const resultChecks = existsSync(checksPath) ? JSON.parse(readFileSync(checksPath, "utf8")) : { runs: {} };
 const runs = files.map((file) => {
   const lines = readFileSync(join(ROOT, "runs", file), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const meta = { turns: 1, instructions: false, ...lines[0]._run };
@@ -22,7 +25,10 @@ const runs = files.map((file) => {
   for (const row of lines.slice(1)) {
     const q = questions.get(`${row.server}/${row.id}`);
     if (!q) throw new Error(`${file}: unknown question ${row.server} ${row.id}`);
-    if (!q.excluded) rows.push(regrade(row, q));
+    if (q.excluded) continue;
+    const graded = regrade(row, q);
+    const check = graded.matchTurn ? resultChecks.runs[file]?.[`${row.server}/${row.id}`] : undefined;
+    rows.push(check ? { ...graded, resultCheck: check } : graded);
   }
   return { file, meta, rows };
 }).filter(Boolean);
@@ -70,6 +76,42 @@ function markdown() {
     }
     const errors = r.rows.filter((x) => x.result === "error");
     if (errors.length) out.push("", `**Run ${i+1} coverage.** ${errors.length} requests failed across ${[...new Set(errors.map(x => x.server))].join(", ")}. These questions have no score. Compare runs on shared questions only.`);
+  }
+  if (runs.some((r) => r.rows.some((x) => x.resultCheck))) {
+    out.push("", "## Answer checks", "",
+      "A match only says the assistant picked an accepted tool. For each matched question, [scripts/check-results.mjs](scripts/check-results.mjs) runs the matching call through BetaNYC’s own offline eval runner for that server, with the assistant’s arguments in place of BetaNYC’s, and applies BetaNYC’s answer check. Paging arguments such as `limit` take BetaNYC’s values first, since they change how many rows come back, not which. A question is judged only when BetaNYC’s own scripted call passes in the same runner.",
+      "", "| Run | Model | Servers | Matched | Right answer | Wrong answer | Not checked |", "|---|---|---|---:|---:|---:|---:|");
+    for (const [i, r] of runs.entries()) {
+      const matched = r.rows.filter((x) => x.matchTurn);
+      const n = (status) => matched.filter((x) => x.resultCheck?.status === status).length;
+      out.push(`| [${i+1}](#run-${i+1}) | \`${esc(r.meta.label)}\` | ${mode(r)} | ${matched.length} | ${n("right_result")} | ${n("wrong_result")} | ${matched.length - n("right_result") - n("wrong_result")} |`);
+    }
+    out.push("", "### Wrong answers", "", "| Run | Question | Call | What BetaNYC’s check found |", "|---|---|---|---|");
+    for (const [i, r] of runs.entries()) {
+      for (const x of r.rows.filter((x) => x.resultCheck?.status === "wrong_result")) {
+        const tool = x.path.find((p) => p.tool?.split(SEP)[0] === x.server && x.expected.split(" or ").includes(p.tool))?.tool ?? "";
+        out.push(`| ${i+1} | ${x.server} ${x.id} · ${esc(x.q)} | \`${esc(tool)}\` \`${esc(JSON.stringify(x.resultCheck.args))}\` | ${esc(x.resultCheck.found.slice(0, 220))} |`);
+      }
+    }
+    const reasons = new Map();
+    for (const r of runs) for (const x of r.rows) {
+      if (x.resultCheck?.status !== "not_checked") continue;
+      const why = x.resultCheck.reason.startsWith("BetaNYC's script has no")
+        ? "The matching tool was one we accepted in the label review, and BetaNYC’s script has no check for it"
+        : x.resultCheck.reason.startsWith("BetaNYC's scripted call does not pass")
+          ? "BetaNYC’s own scripted call does not pass offline (the Council questions that need its full legislation index, and a few others)"
+          : x.resultCheck.reason.startsWith("BetaNYC has no recorded data")
+            ? "BetaNYC’s recorded data has no answer for the assistant’s arguments"
+            : "The check does not measure the answer for this question or argument (see the review below)";
+      reasons.set(why, (reasons.get(why) ?? 0) + 1);
+    }
+    out.push("", "### Why some matched questions are not checked", "", "Counts are across all runs in the table above.", "", "| Reason | Questions |", "|---|---:|");
+    for (const [why, count] of [...reasons].sort((a, b) => b[1] - a[1])) out.push(`| ${why} | ${count} |`);
+    const rules = JSON.parse(readFileSync(join(ROOT, "corrections.json"), "utf8")).result_checks?.rules ?? [];
+    if (rules.length) {
+      out.push("", "### Checks we set aside", "", "| Question | When | Why |", "|---|---|---|");
+      for (const rule of rules) out.push(`| ${rule.server} ${rule.id} | ${rule.when_arg ? `the call sends \`${rule.when_arg}\`` : rule.drop_check ? `drops \`${rule.drop_check.join(", ")}\`` : "always"} | ${esc(rule.reason)} |`);
+    }
   }
   out.push("", "## Scores by server", "",
     "Each cell gives the first-call score, then the score within the turn limit. Every question has equal weight in the totals.",
